@@ -157,6 +157,11 @@ class ShellStateFxTest {
                                     watchForLoadingPlaceholder(stage, LOADING_MESSAGES, timelineShowedLoading);
                                     Platform.runLater(() -> button(stage, "Group settings").fire());
                                     Window settings = awaitDialog("#nameField");
+                                    // Rename stays disabled until the dialog's member load says
+                                    // this account is an admin, so the click below waits for that
+                                    // answer instead of racing it.
+                                    waitForFx(() -> enabled(settings, "#renameButton"),
+                                            Duration.ofSeconds(10));
                                     Platform.runLater(() -> {
                                         ((TextField) settings.getScene().lookup("#nameField"))
                                                 .setText(RENAMED_GROUP);
@@ -537,6 +542,10 @@ class ShellStateFxTest {
 
     private static boolean disabled(Stage stage, String id) {
         return stage.getScene().lookup(id) instanceof Node node && node.isDisabled();
+    }
+
+    private static boolean enabled(Window dialog, String id) {
+        return dialog.getScene().lookup(id) instanceof Node node && !node.isDisabled();
     }
 
     /** The dialog's own buttons live in a second window, not in the shell's scene. */
