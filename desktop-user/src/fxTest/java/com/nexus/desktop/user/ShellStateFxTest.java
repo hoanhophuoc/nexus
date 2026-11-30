@@ -16,8 +16,10 @@ import javafx.scene.control.TextField;
 import javafx.stage.Stage;
 import javafx.stage.Window;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.List;
@@ -63,6 +65,40 @@ class ShellStateFxTest {
 
     @Test
     void movesBetweenConversationsAndIgnoresAStaleRealtimeEvent(@TempDir Path home) throws Exception {
+        runShellTable(home);
+    }
+
+    /**
+     * Opt-in stress mode: the same table, repeated in this JVM. It is a separate test so the gate
+     * keeps the suite's 60 second cap on the pass above — this method does not exist for the gate
+     * unless {@code -Dnexus.shellTable.repeat=N} is set, and only then is its own timeout raised.
+     *
+     * <p>Each pass builds a fresh server, socket, window and cache directory, so a race that needs
+     * a particular interleaving, or state left behind by an earlier shell, gets many chances without
+     * a longer wait in any step and without external CPU load.
+     */
+    @Test
+    @EnabledIfSystemProperty(named = "nexus.shellTable.repeat", matches = "\\d+")
+    @org.junit.jupiter.api.Timeout(value = 30, unit = TimeUnit.MINUTES)
+    void repeatedShellTableStress(@TempDir Path home) throws Exception {
+        int iterations = Integer.getInteger("nexus.shellTable.repeat", 1);
+        if (iterations < 1) {
+            throw new IllegalArgumentException("nexus.shellTable.repeat must be at least 1, was " + iterations);
+        }
+        for (int iteration = 1; iteration <= iterations; iteration++) {
+            Path iterationHome = home.resolve("iteration-" + iteration);
+            Files.createDirectories(iterationHome);
+            System.out.println("shell table iteration " + iteration + " of " + iterations);
+            try {
+                runShellTable(iterationHome);
+            } catch (Exception | AssertionError failed) {
+                throw new AssertionError("shell table iteration " + iteration + " of " + iterations
+                        + " failed: " + failed.getMessage(), failed);
+            }
+        }
+    }
+
+    private void runShellTable(Path home) throws Exception {
         String previousHome = System.getProperty("user.home");
         System.setProperty("user.home", home.toString());
         try (FakeChatServer server = new FakeChatServer();
@@ -392,12 +428,19 @@ class ShellStateFxTest {
                                 () -> server.reports() == 1 && server.reportsWithEvidence() == 1));
 
                 for (Step step : table) {
-                    step.action().run();
+                    try {
+                        step.action().run();
+                    } catch (RuntimeException | AssertionError failed) {
+                        throw new AssertionError("step \"" + step.state() + "\" failed while acting: "
+                                + failed.getMessage() + " (shell: " + shellDiagnostics(stage) + ")",
+                                failed);
+                    }
                     try {
                         waitForFx(step.settled(), Duration.ofSeconds(10));
                     } catch (AssertionError unmet) {
-                        throw new AssertionError(step.state() + ": " + unmet.getMessage()
-                                + " (" + onFx(() -> diagnostics(stage)) + ")", unmet);
+                        throw new AssertionError("step \"" + step.state() + "\" did not settle: "
+                                + unmet.getMessage() + " (shell: " + shellDiagnostics(stage) + ")",
+                                unmet);
                     }
                 }
 
@@ -508,6 +551,10 @@ class ShellStateFxTest {
         return stage.getScene().lookup(id) instanceof Node node && node.isDisabled();
     }
 
+    private static boolean enabled(Window dialog, String id) {
+        return dialog.getScene().lookup(id) instanceof Node node && !node.isDisabled();
+    }
+
     /** The dialog's own buttons live in a second window, not in the shell's scene. */
     private static Node confirmButton(String id) {
         for (Window window : Window.getWindows()) {
@@ -581,6 +628,22 @@ class ShellStateFxTest {
         return titleOf(stage) + ", status "
                 + (stage.getScene().lookup("#statusLabel") instanceof Label status ? status.getText() : null)
                 + ", rows " + rowsOf(stage);
+    }
+
+    /**
+     * The shell's state for a failure report, or why it could not be read. A run that fails because
+     * the FX thread is stuck cannot answer a diagnostic read either, and losing the failed step to a
+     * second timeout is worse than reporting the step without the shell's labels.
+     */
+    private static String shellDiagnostics(Stage stage) {
+        long start = System.nanoTime();
+        try {
+            String state = onFx(() -> diagnostics(stage));
+            return state + ", FX thread answered in "
+                    + (System.nanoTime() - start) / 1_000_000 + " ms";
+        } catch (AssertionError fxThreadStuck) {
+            return "unavailable, the FX thread did not answer: " + fxThreadStuck.getMessage();
+        }
     }
 
     private static String rowsOf(Stage stage) {
