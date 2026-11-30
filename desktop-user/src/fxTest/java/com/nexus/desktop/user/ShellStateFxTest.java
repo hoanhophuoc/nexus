@@ -76,10 +76,15 @@ class ShellStateFxTest {
      * <p>Each pass builds a fresh server, socket, window and cache directory, so a race that needs
      * a particular interleaving, or state left behind by an earlier shell, gets many chances without
      * a longer wait in any step and without external CPU load.
+     *
+     * <p>The timeout covers the default 600 passes, which a 20-pass measurement puts at roughly 45
+     * minutes on the hosted runner (about 4.5 s per pass; a developer machine measures about 1.9 s).
+     * 55 minutes leaves the run room to finish on a slow runner, and stays under the workflow's
+     * 90-minute job budget so Gradle startup, the report and the artifact upload still fit.
      */
     @Test
     @EnabledIfSystemProperty(named = "nexus.shellTable.repeat", matches = "\\d+")
-    @org.junit.jupiter.api.Timeout(value = 30, unit = TimeUnit.MINUTES)
+    @org.junit.jupiter.api.Timeout(value = 55, unit = TimeUnit.MINUTES)
     void repeatedShellTableStress(@TempDir Path home) throws Exception {
         int iterations = Integer.getInteger("nexus.shellTable.repeat", 1);
         if (iterations < 1) {

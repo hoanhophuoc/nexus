@@ -240,8 +240,10 @@ labelling an ordinary pull request costs one stress run and nothing more. It upl
 even when it fails, so the next real failure keeps the iteration number, the step that did not
 settle, the shell diagnostics and the FX-thread responsiveness that the failure message carries —
 the evidence the historic failure lost. At 600 passes it took 18 m 36 s locally; a `shell_repeat=20`
-run took 2 min 18 s on GitHub's runner, so the job's budget is 60 minutes instead of the 20 the main
-JavaFX job uses. Its own concurrency group means a push that cancels an in-progress CI run leaves a
+run took 2 min 18 s on GitHub's runner, so a 600-pass run is expected to take about 45 minutes
+there. The job's budget is 90 minutes instead of the 20 the main JavaFX job uses, and the test's
+own JUnit timeout is 55 minutes: the test fails with its own iteration and step message before the
+job can cancel it, and the reports still have time to upload. Its own concurrency group means a push that cancels an in-progress CI run leaves a
 stress run alone.
 
 ## `codeql.yml` and `dependency-review.yml`
