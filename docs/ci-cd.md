@@ -1,6 +1,6 @@
 # CI/CD
 
-Five workflows live in `.github/workflows`. Everything they enforce is reproducible locally with
+Six workflows live in `.github/workflows`. Everything they enforce is reproducible locally with
 the commands below.
 
 ## `ci.yml` — pull requests and main
@@ -15,6 +15,17 @@ the commands below.
 
 The JavaFX job pins Xvfb's screen at 1280x1024, because the toolkit default is 640x480 and the
 goldens capture scenes up to 1184x784; pinned, the display is never the limit on a stage.
+
+The shell-state table in `ShellStateFxTest` has an opt-in stress mode:
+`JAVA_TOOL_OPTIONS=-Dnexus.shellTable.repeat=600 xvfb-run -a ./gradlew :desktop-user:fxTest
+--tests '*ShellStateFxTest' --rerun` runs the table that many times in one JVM, each pass with a
+fresh server, socket, window and cache directory. It is a separate test that the property enables,
+so the normal pass keeps the suite's 60 second cap and the gate above is unchanged; only the
+stress test's own timeout is raised. It exists because the only historic failure of this table was
+a ten-second wait in the step loop that external CPU load could not reproduce.
+
+The same mode runs in its own workflow, [`shell-stress.yml`](#shell-stressyml--on-demand), so
+triggering it never re-runs the build, the live journey or the packaging.
 
 The same job runs `xvfb-run -a ./gradlew :ui-spike:spikeCheck`, the AtlantaFX/Ikonli proof of
 concept. It is a check rather than a demo: it fails on a bundled font that stops loading, a Nexus
@@ -177,6 +188,33 @@ Container references must carry an exact version tag or a `@sha256:` digest. The
 
 The build image stays on Gradle 9.8.2 because Docker Hub publishes no `9.9.1-jdk27` tag; the
 wrapper inside it runs 9.9.1, which is what compiles the project.
+
+## `shell-stress.yml` — on demand
+
+The state table in `ShellStateFxTest` runs once in the `fx-test` job. This workflow repeats it in a
+single JVM, each pass with a fresh server, socket, window and cache directory, because the only
+historic failure of that table was a ten second wait in the step loop that external CPU load could
+not reproduce. It holds nothing else, so triggering it never re-runs the build, the live journey or
+the packaging.
+
+| Job | Runs | Fails when |
+| --- | --- | --- |
+| Shell-state stress (on demand) | `xvfb-run -a -s "-screen 0 1280x1024x24" ./gradlew --no-daemon :desktop-user:fxTest --tests '*ShellStateFxTest' --rerun` with `JAVA_TOOL_OPTIONS=-Dnexus.shellTable.repeat=<shell_repeat>`, 600 passes unless the input says otherwise | Any pass of the state table fails; the surefire XML and the HTML report are uploaded as `shell-stress-reports` either way |
+
+Start it from the Actions tab (**Run workflow**, optionally lowering `shell_repeat`) or with
+`gh workflow run shell-stress.yml --ref <branch> -f shell_repeat=600`: the run starts from that ref's
+copy of the file, so a branch that carries this workflow can be stressed before it is merged. The
+`labeled` trigger reaches the same job without naming a ref: add the repository's `shell-stress`
+label (`gh pr edit <number> --add-label shell-stress`) and the job starts from that pull request's
+copy of the file, repeating the table 20 times because a label event carries no dispatch input.
+Removing and re-adding the label starts another pass, and nothing else in the pull request runs the job, so
+labelling an ordinary pull request costs one stress run and nothing more. It uploads the reports
+even when it fails, so the next real failure keeps the iteration number, the step that did not
+settle, the shell diagnostics and the FX-thread responsiveness that the failure message carries —
+the evidence the historic failure lost. At 600 passes it took 18 m 36 s locally; a `shell_repeat=20`
+run took 2 min 18 s on GitHub's runner, so the job's budget is 60 minutes instead of the 20 the main
+JavaFX job uses. Its own concurrency group means a push that cancels an in-progress CI run leaves a
+stress run alone.
 
 ## `codeql.yml` and `dependency-review.yml`
 
