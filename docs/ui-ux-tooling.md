@@ -87,28 +87,48 @@ Passing checks, each one an assertion that fails the build:
   instead of Primer's, the theme class is on the root, and the bundled font survives.
 - Measured contrast on the rendered controls: 14.99:1 body and 16.22:1 field text in LIGHT,
   15.72:1 and 14.57:1 in DARK (minimum asserted: 4.5:1).
-- ComboBox and DatePicker popups open and are skinned; three Feather icons load from FXML with the
+- ComboBox and DatePicker popup scenes carry `theme.css` and the active theme class and paint the
+  Nexus surface token, before and after a reopen; three Feather icons load from FXML with the
   pack's own font file (`FeatherIcons`); `admin.css` layers over the tokens and resolves
   `-color-surface`; `SegmentedControl`, `ToggleSwitch`, `Notification` and `ModalPane` build and
   skin; one `ThemeManager` round-trips SYSTEM/LIGHT/DARK through its preferences store.
 
-Still open before production adoption:
-- A popup's `Scene` carries no application stylesheets (the check prints `stylesheets=[]`), so Nexus
-  tokens do not reach ComboBox/DatePicker popups by themselves. Adoption must apply the shared
-  stylesheet to popup scenes and prove it on a rendered control.
-- Focus, keyboard and accessibility behaviour of the AtlantaFX-only controls inside real Nexus
-  screens.
-
-**Popup golden baselines.** `UserGoldenScreenshotFxTest.openPopupsKeepTheirThemeAcrossAFlip` pins the
-popup contract in pixels: `popup-combo-light/dark.png` for the account screen's ComboBox list and
-`popup-menu-light/dark.png` for a message's actions menu. Each pair is captured from the live popup
-window itself — a popup is not part of the stage capture — once under LIGHT and once after the
-theme changes while it is open, so a popup that stops repainting shows the other theme's surface and
-fails even though every screen golden still matches. Regenerate them scoped to that one test with
+The popup gap the spike originally printed (`combo popup stylesheets=[]`) is closed: `ThemeManager`
+now styles an owner-bound popup's `Scene` with `theme.css` and the active theme class through
+`PopupThemes`, and the spike asserts the popup scene stylesheet, the theme class and the Nexus
+surface token (`0xffffff` LIGHT, `0x151c26` DARK) on a rendered ComboBox popup. The same contract is
+covered for DatePicker, `MenuButton` context menus, tooltips and `ConfirmDialog` by
+`PopupThemeFxTest`, including reopen, a live theme flip, and that closing an owner stops its popup
+being tracked: the closed owner's popup keeps the theme it was shown under while a live owner's
+popup in the same run follows the switch. `UserGoldenScreenshotFxTest` keeps four pixel baselines
+for the same contract — `popup-combo-light/dark.png` and `popup-menu-light/dark.png` — captured from
+the live popup window itself, since a popup is not part of the stage capture, with the theme changed
+while it is open. They are regenerated like the screens, scoped to that one test:
 `USER_UPDATE_GOLDENS=true ./gradlew :desktop-user:fxTest --tests '*UserGoldenScreenshotFxTest.openPopupsKeepTheirThemeAcrossAFlip'`
-(and the same with `GOLDEN_BASELINE=ci` for `golden-ci`). Static copies of the four images, for
+(and the same with `GOLDEN_BASELINE=ci` for `golden-ci`). Removing the popup class stamping fails
+these baselines while every screen golden still matches. Static copies of the four images, for
 reviewing a popup from the repository page, live in `docs/golden/` and are indexed from
 `docs/README.md`.
+
+A popup's content hangs off its scene root through JavaFX's internal `CSSBridge`, and a looked-up
+colour on that content is resolved from the scene on the far side of the bridge, not from the popup
+root. The class on the popup root alone therefore does not survive a flip, a reopen or a lost CSS
+pass: `PopupThemes` repeats `theme-light`/`theme-dark` down the popup's content and then runs the CSS
+pass unconditionally, even when the class was already right. The walk stops at a virtualized control
+(`ListView`, `TableView`, `TreeView`): its rows are built on demand and inherit the tokens of the
+control that holds them, so a ComboBox popup over a long history costs the bridge and the list, not
+one visit per realised row — `PopupThemeFxTest` pins that with 2,000 items. Application scenes are
+deliberately not stamped: their tokens resolve from their own root, and stamping a scene's
+descendants changes what the screens render, which the goldens caught.
+
+**Decision (2026-11-18): retain AtlantaFX isolated in `ui-spike`; do not adopt it in the product
+modules.** Nexus `theme.css` already wins the cascade for every shipped control, in both themes, on
+real screens and in the rendered-control contrast checks; the one gap that made adoption attractive
+(popup theming) is now solved in `desktop-shared` without a second stylesheet layer. Adopting Primer
+would add a second CSS layer plus third-party control skins to track across JavaFX upgrades, while
+the product keeps its own measured contrast, golden baselines and accessibility tests. The spike
+stays in the build as the standing proof that a new UI dependency has to clear the compatibility,
+licence and packaging gates before touching production modules.
 
 The check runs in the `fx-test` CI job; its screenshots are uploaded as the `ui-spike` artifact.
 
