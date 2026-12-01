@@ -103,7 +103,7 @@ class GoldenBaselinesTest {
         both("accounts-light.png");
 
         assertThat(failure(NotATest.class).getMessage())
-                .contains("is on NotATest.captures, which JUnit never runs");
+                .contains("is on NotATest.captures, which is not a JUnit @Test method");
     }
 
     @Test
@@ -116,7 +116,7 @@ class GoldenBaselinesTest {
     }
 
     private void check(Class<?>... suites) throws IOException {
-        GoldenBaselines.assertClaimed(module, "synthetic", suites);
+        GoldenBaselines.assertClaimed(module, suites);
     }
 
     private AssertionError failure(Class<?>... suites) {
