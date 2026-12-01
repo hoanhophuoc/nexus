@@ -20,7 +20,10 @@ import javafx.scene.image.PixelReader;
 import javafx.scene.image.WritableImage;
 import javafx.scene.SnapshotParameters;
 import javafx.stage.Stage;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
@@ -40,6 +43,7 @@ import java.util.function.BooleanSupplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import com.nexus.desktop.shared.testing.GoldenCapture;
+import com.nexus.desktop.shared.testing.GoldenWrites;
 import com.nexus.desktop.shared.testing.GoldenPointer;
 
 import static com.nexus.desktop.shared.testing.FxThread.onFx;
@@ -58,6 +62,16 @@ class AdminGoldenScreenshotFxTest {
             ? "golden-ci" : "golden";
     private static final double MAX_DIFFERENT_PIXEL_RATIO = 0.0075;
     private static final int MAX_CHANNEL_DELTA = 16;
+
+    @BeforeEach
+    void recordOnlyThisTestsGoldens() {
+        GoldenWrites.reset();
+    }
+
+    @AfterEach
+    void writtenGoldensMatchTheDeclaration(TestInfo info) {
+        info.getTestMethod().ifPresent(GoldenWrites::assertMatchesDeclaration);
+    }
 
     @Test
     @GoldenCapture({
@@ -758,6 +772,7 @@ class AdminGoldenScreenshotFxTest {
     }
 
     private static void assertGolden(WritableImage actual, String name) throws Exception {
+        GoldenWrites.record(name);
         Path output = Path.of("build", "golden-actual").resolve(name);
         Files.createDirectories(output.getParent());
         BufferedImage actualImage = toBufferedImage(actual);
