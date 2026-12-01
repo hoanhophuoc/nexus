@@ -136,6 +136,106 @@ class UserGoldenScreenshotFxTest {
     }
 
     /**
+     * The two screens a user meets first, which had no baseline: sign-in and the chat shell with a
+     * settled conversation list, one incoming message and the connected status.
+     */
+    @Test
+    void loginAndShellMatchGoldensInLightAndDark(@TempDir Path home) throws Exception {
+        String previousHome = System.getProperty("user.home");
+        TimeZone previousZone = TimeZone.getDefault();
+        System.setProperty("user.home", home.toString());
+        TimeZone.setDefault(TimeZone.getTimeZone("UTC"));
+        try (FakeChatServer server = new FakeChatServer()) {
+            Stage stage = onFx(Stage::new);
+            ThemeManager theme = new ThemeManager();
+            theme.setTheme(Theme.LIGHT);
+            I18n i18n = new I18n(BASE, Locale.ENGLISH);
+            UserAppContext context = new UserAppContext(stage, server.origin().toString(), false,
+                    null, theme, i18n);
+            try {
+                Parent login = onFx(() -> mount(stage, theme,
+                        ViewLoader.load(ViewLoader.LOGIN, new LoginController(context, profile -> { }),
+                                i18n), 520, 640));
+                snapshot(stage, login, "login-light.png", "login-dark.png", theme, null, i18n);
+
+                context.activate(context.signIn("alice", PASSWORD.toCharArray()));
+                Parent shell = onFx(() -> mount(stage, theme,
+                        ViewLoader.load(ViewLoader.SHELL, new ShellController(context, () -> { }), i18n),
+                        1180, 760));
+                // Settled means the shell has its conversation, its one message bubble and the status
+                // the load task writes last; snapshotting earlier would baseline a loading screen.
+                waitForFx(() -> shell.lookupAll(".message-bubble").size() == 1
+                        && shell.lookup("#statusLabel") instanceof javafx.scene.control.Label status
+                        && i18n.get("shell.connected").equals(status.getText()),
+                        Duration.ofSeconds(10));
+                snapshot(stage, shell, "shell-light.png", "shell-dark.png", theme,
+                        FakeChatServer.FRIEND_NAME, i18n);
+            } finally {
+                onFx(() -> {
+                    stage.close();
+                    context.close();
+                    return true;
+                });
+            }
+        } finally {
+            TimeZone.setDefault(previousZone);
+            if (previousHome == null) System.clearProperty("user.home");
+            else System.setProperty("user.home", previousHome);
+        }
+    }
+
+    /**
+     * The group workspace, which had no baseline: a member message carrying its resolved name, an own
+     * message, and the header where only group actions apply.
+     */
+    @Test
+    void groupChatMatchesGoldensInLightAndDark(@TempDir Path home) throws Exception {
+        String previousHome = System.getProperty("user.home");
+        TimeZone previousZone = TimeZone.getDefault();
+        System.setProperty("user.home", home.toString());
+        TimeZone.setDefault(TimeZone.getTimeZone("UTC"));
+        try (FakeChatServer server = new FakeChatServer()) {
+            Stage stage = onFx(Stage::new);
+            ThemeManager theme = new ThemeManager();
+            theme.setTheme(Theme.LIGHT);
+            I18n i18n = new I18n(BASE, Locale.ENGLISH);
+            UserAppContext context = new UserAppContext(stage, server.origin().toString(), false,
+                    null, theme, i18n);
+            context.activate(context.signIn("alice", PASSWORD.toCharArray()));
+            Conversation group = context.groups().createGroup("Team", List.of(FakeChatServer.FRIEND_ID));
+            // Seeded history keeps the capture about rendering: one member message whose name the sync
+            // resolved, and one of the user's own.
+            context.cache().upsert(new CachedMessage(UUID.randomUUID(), group.getId(),
+                    FakeChatServer.FRIEND_ID, "Bob", "hello group",
+                    Instant.parse("2026-11-10T09:30:00Z")));
+            context.cache().upsert(new CachedMessage(UUID.randomUUID(), group.getId(),
+                    FakeChatServer.USER_ID, "", "my group message",
+                    Instant.parse("2026-11-10T09:31:00Z")));
+            try {
+                Parent shell = onFx(() -> mount(stage, theme,
+                        ViewLoader.load(ViewLoader.SHELL, new ShellController(context, () -> { }), i18n),
+                        1180, 760));
+                waitForFx(() -> openConversationNamed(shell, "Team"), Duration.ofSeconds(10));
+                waitForFx(() -> shell.lookupAll(".message-bubble").size() == 2
+                        && shell.lookup(".chat-title") instanceof Label title
+                        && "Team".equals(title.getText()), Duration.ofSeconds(10));
+                snapshot(stage, shell, "group-chat-light.png", "group-chat-dark.png", theme,
+                        "Team", i18n);
+            } finally {
+                onFx(() -> {
+                    stage.close();
+                    context.close();
+                    return true;
+                });
+            }
+        } finally {
+            TimeZone.setDefault(previousZone);
+            if (previousHome == null) System.clearProperty("user.home");
+            else System.setProperty("user.home", previousHome);
+        }
+    }
+
+    /**
      * The popups are scenes of their own, so they get a baseline of their own: the ComboBox list of
      * the account screen and the message actions menu, each captured while it is open and then
      * captured again after the theme changes underneath it. A popup that stops repainting renders
