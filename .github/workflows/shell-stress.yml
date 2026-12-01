@@ -31,9 +31,9 @@ jobs:
     name: Shell-state stress (on demand)
     if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'shell-stress'
     runs-on: ubuntu-latest
-    # 600 passes measure about 45 minutes on this runner (20 passes take ~90 s here), and the
-    # test's own 55-minute cap is below this budget, so the test fails with its own iteration and
-    # step message before the job is cancelled and the reports are still uploaded.
+    # A 600-pass run measures 17 m 8 s here. The test's own 55-minute cap is below this 90-minute
+    # budget, so a slow runner still fails with the test's own iteration and step message before
+    # the job is cancelled, and the reports are uploaded either way.
     timeout-minutes: 90
     steps:
       - name: Checkout

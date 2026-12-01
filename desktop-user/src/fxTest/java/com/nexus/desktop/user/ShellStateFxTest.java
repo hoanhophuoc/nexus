@@ -77,9 +77,9 @@ class ShellStateFxTest {
      * a particular interleaving, or state left behind by an earlier shell, gets many chances without
      * a longer wait in any step and without external CPU load.
      *
-     * <p>The timeout covers the default 600 passes, which a 20-pass measurement puts at roughly 45
-     * minutes on the hosted runner (about 4.5 s per pass; a developer machine measures about 1.9 s).
-     * 55 minutes leaves the run room to finish on a slow runner, and stays under the workflow's
+     * <p>A 600-pass run measures 17 m 8 s on the hosted runner and about 18 m 36 s on a developer
+     * machine (a short run is dominated by JVM warm-up, so it extrapolates far worse than this).
+     * The 55-minute cap is headroom for a slower runner, and it stays under the workflow's
      * 90-minute job budget so Gradle startup, the report and the artifact upload still fit.
      */
     @Test
