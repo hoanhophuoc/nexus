@@ -1,6 +1,6 @@
 # CI/CD
 
-Six workflows live in `.github/workflows`. Everything they enforce is reproducible locally with
+Seven workflows live in `.github/workflows`. Everything they enforce is reproducible locally with
 the commands below.
 
 ## `ci.yml` — pull requests and main
