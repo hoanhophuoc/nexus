@@ -24,23 +24,24 @@ import java.util.TreeSet;
  * }
  * }</pre>
  *
- * <p>The record is per thread, so parallel test execution cannot mix two tests' writes.
+ * <p>Each module's tests run sequentially, so one record is enough; the hooks above clear it before
+ * every test.
  */
 public final class GoldenWrites {
 
-    private static final ThreadLocal<Set<String>> WRITTEN = ThreadLocal.withInitial(TreeSet::new);
+    private static final Set<String> WRITTEN = new TreeSet<>();
 
     private GoldenWrites() {
     }
 
     /** Clears the record before a test starts. */
     public static void reset() {
-        WRITTEN.get().clear();
+        WRITTEN.clear();
     }
 
     /** Records one golden filename the running test has just written. */
     public static void record(String filename) {
-        WRITTEN.get().add(filename);
+        WRITTEN.add(filename);
     }
 
     /**
@@ -52,7 +53,7 @@ public final class GoldenWrites {
         Set<String> declared = declaration == null
                 ? Set.of()
                 : new TreeSet<>(List.of(declaration.value()));
-        Set<String> written = new TreeSet<>(WRITTEN.get());
+        Set<String> written = new TreeSet<>(WRITTEN);
         if (declared.isEmpty() && written.isEmpty()) return;
 
         List<String> problems = new ArrayList<>();

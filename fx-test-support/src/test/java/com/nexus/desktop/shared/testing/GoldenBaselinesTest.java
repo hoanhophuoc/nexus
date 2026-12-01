@@ -138,11 +138,17 @@ class GoldenBaselinesTest {
         }
     }
 
+    private static int declaredImages(Class<?> suite, String method) throws NoSuchMethodException {
+        GoldenCapture capture = suite.getDeclaredMethod(method).getAnnotation(GoldenCapture.class);
+        return capture == null ? 0 : capture.value().length;
+    }
+
     /** A well-formed suite whose declaration matches the committed images. */
     static class Accounts {
         @Test
         @GoldenCapture({"accounts-light.png", "accounts-dark.png"})
-        void capturesAccounts() {
+        void capturesAccounts() throws NoSuchMethodException {
+            assertThat(declaredImages(Accounts.class, "capturesAccounts")).isEqualTo(2);
         }
     }
 
@@ -150,7 +156,8 @@ class GoldenBaselinesTest {
     static class Reports {
         @Test
         @GoldenCapture({"report-dark.png"})
-        void capturesReport() {
+        void capturesReport() throws NoSuchMethodException {
+            assertThat(declaredImages(Reports.class, "capturesReport")).isEqualTo(1);
         }
     }
 
@@ -186,12 +193,14 @@ class GoldenBaselinesTest {
     static class TwoClaimants {
         @Test
         @GoldenCapture({"accounts-light.png"})
-        void first() {
+        void first() throws NoSuchMethodException {
+            assertThat(declaredImages(TwoClaimants.class, "first")).isEqualTo(1);
         }
 
         @Test
         @GoldenCapture({"accounts-light.png"})
-        void second() {
+        void second() throws NoSuchMethodException {
+            assertThat(declaredImages(TwoClaimants.class, "second")).isEqualTo(1);
         }
     }
 }
