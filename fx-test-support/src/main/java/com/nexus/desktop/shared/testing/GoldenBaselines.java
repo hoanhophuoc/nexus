@@ -20,10 +20,7 @@ import java.util.stream.Stream;
  * <p>Claims come from {@link GoldenCapture} on JUnit test methods only; source text is never read, so
  * a comment cannot make an image look covered and deleting the method removes the claim.
  *
- * <p>Each module commits one baseline set in {@code golden/}. It used to commit two, {@code golden/}
- * and {@code golden-ci/}, but the sets were measured against each other and every image agreed well
- * inside the pixel tolerance, so the second copy added no signal and only meant a capture had to be
- * committed twice.
+ * <p>Each module commits one baseline set in {@code golden/}.
  */
 public final class GoldenBaselines {
 

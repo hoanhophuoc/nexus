@@ -611,8 +611,10 @@ class UserGoldenScreenshotFxTest {
     /**
      * The scroll bar sits in the columns {@link #COMBO_POPUP_VIEW_WIDTH} leaves out of the capture, so
      * what it is comes from here instead of the image: present in the popup's list, the themed width,
-     * and carrying the theme's thumb colour. Its gutter and corner are left to review, since two
-     * machines fill them differently even with the bar anchored to the same edge.
+     * and carrying the theme's thumb colour. Its gutter and corner are left to review: the popup root
+     * paints the page token {@code -color-bg}, and a capture can land before the list paints that
+     * gutter, so the cropped strip shows the page colour on one machine and the surface colour on
+     * another even with the bar anchored to the same edge. The thumb columns themselves agree.
      *
      * <p>Visibility is deliberately not asserted: it is a layout outcome, not styling. The shipped
      * list overflows by a hair in one theme and fits exactly in the other, so the same bar reports
@@ -989,8 +991,27 @@ class UserGoldenScreenshotFxTest {
             }
         }
         double ratio = (double) different / (golden.getWidth() * (double) golden.getHeight());
+        reportRatio(name, ratio);
         assertThat(ratio).as("golden mismatch ratio for %s (actual: %s)", name, output)
                 .isLessThanOrEqualTo(MAX_RATIO);
+    }
+
+    /**
+     * Records how far a compared capture sits from its baseline, including when it passes. A capture
+     * a tenth of a percentage point under the budget is one unrelated change away from failing for a
+     * reason that is not a regression, and the budget is only honest if its headroom is visible
+     * before it flips to red.
+     *
+     * <p>The line is written beside {@code golden-actual}, so it travels in the same uploaded
+     * artifact as the capture it describes.
+     */
+    private static void reportRatio(String name, double ratio) throws Exception {
+        String line = String.format("%s: %.2f%% of pixels differ (budget %.2f%%)%n",
+                name, ratio * 100, MAX_RATIO * 100);
+        System.out.print(line);
+        Path report = Path.of("build", "golden-actual", "diff-ratios").resolve(name + ".txt");
+        Files.createDirectories(report.getParent());
+        Files.writeString(report, line);
     }
 
     private static boolean differs(int expected, int actual) {

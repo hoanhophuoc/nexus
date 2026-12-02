@@ -106,7 +106,10 @@ the live popup window itself, since a popup is not part of the stage capture, wi
 while it is open. They are regenerated like the screens, scoped to that one test:
 `USER_UPDATE_GOLDENS=true ./gradlew :desktop-user:fxTest --tests '*UserGoldenScreenshotFxTest.openPopupsKeepTheirThemeAcrossAFlip'`
 into the single committed `golden/` set, which the hosted runner reproduces within the pixel
-tolerance. The ComboBox popup is captured up to column 552 because its width, and with it the
+tolerance. Every comparison writes its ratio — image name, percentage of differing pixels and the
+budget — to `build/golden-actual/diff-ratios/<image>.txt`, pass or fail, beside the
+`golden-actual` capture the CI artifact carries, so an image creeping toward the budget is visible
+before it fails. The ComboBox popup is captured up to column 552 because its width, and with it the
 position of its scrollbar, follows the platform's text metrics; the menu popup is captured whole.
 The cropped columns hold the scroll bar, so the same test asserts it structurally instead: the
 vertical scroll bar is present in the popup's list, its width is the themed 10 px, and its thumb's
