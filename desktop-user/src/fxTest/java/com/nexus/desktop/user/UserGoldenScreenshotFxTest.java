@@ -54,6 +54,9 @@ import static com.nexus.desktop.shared.testing.FxThread.onFx;
 import com.nexus.desktop.shared.testing.GoldenCapture;
 import com.nexus.desktop.shared.testing.GoldenWrites;
 import com.nexus.desktop.shared.testing.GoldenPointer;
+import javafx.animation.AnimationTimer;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 import static com.nexus.desktop.shared.testing.FxThread.waitForFx;
 
@@ -580,12 +583,7 @@ class UserGoldenScreenshotFxTest {
      * capture misses it. Only for popups whose width does not follow the platform's text metrics.
      */
     private static void capturePopup(Parent popup, String name) throws Exception {
-        WritableImage image = onFx(() -> {
-            popup.applyCss();
-            popup.layout();
-            return popup.snapshot(new SnapshotParameters(), null);
-        });
-        assertGolden(image, name);
+        assertGolden(snapshotPainted(popup), name);
     }
 
     /**
@@ -595,17 +593,58 @@ class UserGoldenScreenshotFxTest {
      * the capture reproducible rather than merely tolerant.
      */
     private static void capturePopup(Parent popup, int viewWidth, String name) throws Exception {
-        WritableImage image = onFx(() -> {
+        WritableImage full = snapshotPainted(popup);
+        int width = Math.min(viewWidth, (int) full.getWidth());
+        int height = (int) full.getHeight();
+        WritableImage cropped = new WritableImage(width, height);
+        cropped.getPixelWriter().setPixels(0, 0, width, height, full.getPixelReader(), 0, 0);
+        assertGolden(cropped, name);
+    }
+
+    /**
+     * Photographs the popup after a pulse has completed, not merely after CSS and layout have been
+     * applied. A popup owns a window of its own, so its first painted frame arrives on its own
+     * schedule: {@code snapshot} in the same pass as {@code applyCss} can therefore sample the list
+     * before its surface has been painted over the page colour behind it, which is how the same
+     * columns of the same popup came out as {@code -color-bg} on one machine and as the surface on
+     * another.
+     */
+    private static WritableImage snapshotPainted(Parent popup) throws Exception {
+        onFx(() -> {
             popup.applyCss();
             popup.layout();
-            WritableImage full = popup.snapshot(new SnapshotParameters(), null);
-            int width = Math.min(viewWidth, (int) full.getWidth());
-            int height = (int) full.getHeight();
-            WritableImage cropped = new WritableImage(width, height);
-            cropped.getPixelWriter().setPixels(0, 0, width, height, full.getPixelReader(), 0, 0);
-            return cropped;
+            return null;
         });
-        assertGolden(image, name);
+        awaitPulses(2);
+        return onFx(() -> {
+            popup.applyCss();
+            popup.layout();
+            return popup.snapshot(new SnapshotParameters(), null);
+        });
+    }
+
+    /** Waits for {@code pulses} pulses to start, so anything the popup scheduled for its next frames runs. */
+    private static void awaitPulses(int pulses) throws Exception {
+        CountDownLatch started = new CountDownLatch(pulses);
+        AnimationTimer timer = new AnimationTimer() {
+            @Override
+            public void handle(long now) {
+                started.countDown();
+            }
+        };
+        onFx(() -> {
+            timer.start();
+            return null;
+        });
+        try {
+            assertThat(started.await(10, TimeUnit.SECONDS))
+                    .as("pulses completing while the popup settles").isTrue();
+        } finally {
+            onFx(() -> {
+                timer.stop();
+                return null;
+            });
+        }
     }
 
     /**
