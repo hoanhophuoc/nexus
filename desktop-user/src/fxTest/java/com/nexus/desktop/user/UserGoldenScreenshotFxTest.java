@@ -23,7 +23,10 @@ import javafx.scene.paint.Color;
 import javafx.stage.PopupWindow;
 import javafx.stage.Stage;
 import javafx.stage.Window;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 import org.junit.jupiter.api.io.TempDir;
 
 import javax.imageio.ImageIO;
@@ -45,6 +48,8 @@ import java.util.function.BooleanSupplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static com.nexus.desktop.shared.testing.FxThread.onFx;
+import com.nexus.desktop.shared.testing.GoldenCapture;
+import com.nexus.desktop.shared.testing.GoldenWrites;
 import com.nexus.desktop.shared.testing.GoldenPointer;
 
 import static com.nexus.desktop.shared.testing.FxThread.waitForFx;
@@ -64,7 +69,23 @@ class UserGoldenScreenshotFxTest {
     private static final double MAX_RATIO = 0.0075;
     private static final int MAX_DELTA = 16;
 
+    @BeforeEach
+    void recordOnlyThisTestsGoldens() {
+        GoldenWrites.reset();
+    }
+
+    @AfterEach
+    void writtenGoldensMatchTheDeclaration(TestInfo info) {
+        info.getTestMethod().ifPresent(GoldenWrites::assertMatchesDeclaration);
+    }
+
     @Test
+    @GoldenCapture({
+            "account-light.png", "account-dark.png",
+            "group-light.png", "group-dark.png",
+            "register-light.png", "register-dark.png",
+            "report-light.png", "report-dark.png",
+            "reset-light.png", "reset-dark.png"})
     void newUserScreensMatchGoldensInLightAndDark(@TempDir Path home) throws Exception {
         String previousHome = System.getProperty("user.home");
         TimeZone previousZone = TimeZone.getDefault();
@@ -140,6 +161,7 @@ class UserGoldenScreenshotFxTest {
      * settled conversation list, one incoming message and the connected status.
      */
     @Test
+    @GoldenCapture({"login-light.png", "login-dark.png", "shell-light.png", "shell-dark.png"})
     void loginAndShellMatchGoldensInLightAndDark(@TempDir Path home) throws Exception {
         String previousHome = System.getProperty("user.home");
         TimeZone previousZone = TimeZone.getDefault();
@@ -189,6 +211,7 @@ class UserGoldenScreenshotFxTest {
      * message, and the header where only group actions apply.
      */
     @Test
+    @GoldenCapture({"group-chat-light.png", "group-chat-dark.png"})
     void groupChatMatchesGoldensInLightAndDark(@TempDir Path home) throws Exception {
         String previousHome = System.getProperty("user.home");
         TimeZone previousZone = TimeZone.getDefault();
@@ -242,6 +265,9 @@ class UserGoldenScreenshotFxTest {
      * the other theme's surface and fails here even though every screen golden still matches.
      */
     @Test
+    @GoldenCapture({
+            "popup-combo-light.png", "popup-combo-dark.png",
+            "popup-menu-light.png", "popup-menu-dark.png"})
     void openPopupsKeepTheirThemeAcrossAFlip(@TempDir Path home) throws Exception {
         String previousHome = System.getProperty("user.home");
         TimeZone previousZone = TimeZone.getDefault();
@@ -319,6 +345,7 @@ class UserGoldenScreenshotFxTest {
      * longest labels ("Đăng nhập", "Quên mật khẩu?") are not exercised by the English baseline.
      */
     @Test
+    @GoldenCapture({"login-vi-light.png", "login-vi-dark.png"})
     void vietnameseLoginMatchesGoldensInLightAndDark(@TempDir Path home) throws Exception {
         String previousHome = System.getProperty("user.home");
         TimeZone previousZone = TimeZone.getDefault();
@@ -356,6 +383,7 @@ class UserGoldenScreenshotFxTest {
      * are exactly what a string-only assertion cannot catch.
      */
     @Test
+    @GoldenCapture({"shell-vi-light.png", "shell-vi-dark.png"})
     void vietnameseShellMatchesGoldensInLightAndDark(@TempDir Path home) throws Exception {
         String previousHome = System.getProperty("user.home");
         TimeZone previousZone = TimeZone.getDefault();
@@ -395,6 +423,7 @@ class UserGoldenScreenshotFxTest {
 
     /** The Vietnamese group workspace, where the header, subtitle and member meta are longest. */
     @Test
+    @GoldenCapture({"group-chat-vi-light.png", "group-chat-vi-dark.png"})
     void vietnameseGroupChatMatchesGoldensInLightAndDark(@TempDir Path home) throws Exception {
         String previousHome = System.getProperty("user.home");
         TimeZone previousZone = TimeZone.getDefault();
@@ -446,6 +475,11 @@ class UserGoldenScreenshotFxTest {
      * cannot show.
      */
     @Test
+    @GoldenCapture({
+            "account-vi-light.png", "account-vi-dark.png",
+            "group-vi-light.png", "group-vi-dark.png",
+            "register-vi-light.png", "register-vi-dark.png",
+            "report-vi-light.png", "report-vi-dark.png"})
     void vietnameseUserScreensMatchGoldensInLightAndDark(@TempDir Path home) throws Exception {
         String previousHome = System.getProperty("user.home");
         TimeZone previousZone = TimeZone.getDefault();
@@ -541,6 +575,7 @@ class UserGoldenScreenshotFxTest {
      * chat header. Every other shell baseline opens a chat, so this is the only one that shows them.
      */
     @Test
+    @GoldenCapture({"shell-empty-light.png", "shell-empty-dark.png"})
     void emptyConversationListMatchesGoldensInLightAndDark(@TempDir Path home) throws Exception {
         String previousHome = System.getProperty("user.home");
         TimeZone previousZone = TimeZone.getDefault();
@@ -584,6 +619,7 @@ class UserGoldenScreenshotFxTest {
      * of its own. It is a different pane from the timeline and had no baseline.
      */
     @Test
+    @GoldenCapture({"shell-search-light.png", "shell-search-dark.png"})
     void searchResultsMatchGoldensInLightAndDark(@TempDir Path home) throws Exception {
         String previousHome = System.getProperty("user.home");
         TimeZone previousZone = TimeZone.getDefault();
@@ -632,6 +668,7 @@ class UserGoldenScreenshotFxTest {
      * baseline.
      */
     @Test
+    @GoldenCapture({"shell-pending-light.png", "shell-pending-dark.png"})
     void refusedMessageStaysPendingInGoldens(@TempDir Path home) throws Exception {
         String previousHome = System.getProperty("user.home");
         TimeZone previousZone = TimeZone.getDefault();
@@ -686,6 +723,7 @@ class UserGoldenScreenshotFxTest {
      * baseline records the shell's own copy rather than a label written by the test.
      */
     @Test
+    @GoldenCapture({"shell-reconnect-light.png", "shell-reconnect-dark.png"})
     void failedReconnectMatchesGoldensInLightAndDark(@TempDir Path home) throws Exception {
         String previousHome = System.getProperty("user.home");
         TimeZone previousZone = TimeZone.getDefault();
@@ -863,6 +901,7 @@ class UserGoldenScreenshotFxTest {
     }
 
     private static void assertGolden(WritableImage actual, String name) throws Exception {
+        GoldenWrites.record(name);
         Path output = Path.of("build", "golden-actual").resolve(name);
         Files.createDirectories(output.getParent());
         ImageIO.write(fromFx(actual), "png", output.toFile());

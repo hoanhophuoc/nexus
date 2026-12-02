@@ -27,7 +27,17 @@ dependencies {
     // compile classpath. desktop-shared does not depend on this module, so the graph stays acyclic.
     implementation project(':desktop-shared')
     implementation 'org.assertj:assertj-core:3.27.7'
+
+    // The guard's own failure modes are proven here, not only against the real goldens.
+    testImplementation 'org.junit.jupiter:junit-jupiter:6.1.3'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher:6.1.3'
 }
+
+tasks.withType(Test).configureEach { useJUnitPlatform() }
+
+// GoldenBaselinesTest declares fixture suites as static nested classes so the guard can reflect on
+// their @GoldenCapture declarations. They are inputs to the guard, not tests of their own.
+tasks.named('test') { exclude '**/GoldenBaselinesTest$*.class' }
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'

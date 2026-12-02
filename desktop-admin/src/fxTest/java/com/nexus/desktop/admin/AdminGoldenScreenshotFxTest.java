@@ -20,7 +20,10 @@ import javafx.scene.image.PixelReader;
 import javafx.scene.image.WritableImage;
 import javafx.scene.SnapshotParameters;
 import javafx.stage.Stage;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
@@ -39,6 +42,8 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import com.nexus.desktop.shared.testing.GoldenCapture;
+import com.nexus.desktop.shared.testing.GoldenWrites;
 import com.nexus.desktop.shared.testing.GoldenPointer;
 
 import static com.nexus.desktop.shared.testing.FxThread.onFx;
@@ -58,7 +63,20 @@ class AdminGoldenScreenshotFxTest {
     private static final double MAX_DIFFERENT_PIXEL_RATIO = 0.0075;
     private static final int MAX_CHANNEL_DELTA = 16;
 
+    @BeforeEach
+    void recordOnlyThisTestsGoldens() {
+        GoldenWrites.reset();
+    }
+
+    @AfterEach
+    void writtenGoldensMatchTheDeclaration(TestInfo info) {
+        info.getTestMethod().ifPresent(GoldenWrites::assertMatchesDeclaration);
+    }
+
     @Test
+    @GoldenCapture({
+            "accounts-light.png", "accounts-dark.png",
+            "reports-light.png", "reports-dark.png"})
     void accountsAndReportsMatchGoldensInLightAndDark() throws Exception {
         TimeZone previousZone = TimeZone.getDefault();
         TimeZone.setDefault(TimeZone.getTimeZone("UTC"));
@@ -184,6 +202,7 @@ class AdminGoldenScreenshotFxTest {
      * its navigation, identity block and the accounts workspace it opens on.
      */
     @Test
+    @GoldenCapture({"login-light.png", "login-dark.png", "shell-light.png", "shell-dark.png"})
     void loginAndShellMatchGoldensInLightAndDark() throws Exception {
         TimeZone previousZone = TimeZone.getDefault();
         TimeZone.setDefault(TimeZone.getTimeZone("UTC"));
@@ -270,6 +289,10 @@ class AdminGoldenScreenshotFxTest {
      * than being assumed safe because the English one fits.
      */
     @Test
+    @GoldenCapture({
+            "login-vi-light.png", "login-vi-dark.png",
+            "shell-vi-light.png", "shell-vi-dark.png",
+            "reports-vi-light.png", "reports-vi-dark.png"})
     void vietnameseAdminScreensMatchGoldensInLightAndDark() throws Exception {
         TimeZone previousZone = TimeZone.getDefault();
         TimeZone.setDefault(TimeZone.getTimeZone("UTC"));
@@ -389,6 +412,12 @@ class AdminGoldenScreenshotFxTest {
      * safe because the English capture fits.
      */
     @Test
+    @GoldenCapture({
+            "accounts-vi-light.png", "accounts-vi-dark.png",
+            "analytics-vi-light.png", "analytics-vi-dark.png",
+            "audit-vi-light.png", "audit-vi-dark.png",
+            "groups-vi-light.png", "groups-vi-dark.png",
+            "registrations-vi-light.png", "registrations-vi-dark.png"})
     void vietnameseWorkspacesMatchGoldensInLightAndDark() throws Exception {
         TimeZone previousZone = TimeZone.getDefault();
         TimeZone.setDefault(TimeZone.getTimeZone("UTC"));
@@ -489,6 +518,11 @@ class AdminGoldenScreenshotFxTest {
      * capture — a baseline that moved with the calendar would fail the next day's run.
      */
     @Test
+    @GoldenCapture({
+            "analytics-light.png", "analytics-dark.png",
+            "audit-light.png", "audit-dark.png",
+            "groups-light.png", "groups-dark.png",
+            "registrations-light.png", "registrations-dark.png"})
     void analyticsAuditGroupsAndRegistrationsMatchGoldensInLightAndDark() throws Exception {
         TimeZone previousZone = TimeZone.getDefault();
         TimeZone.setDefault(TimeZone.getTimeZone("UTC"));
@@ -628,6 +662,7 @@ class AdminGoldenScreenshotFxTest {
      * baseline shows the break leaving both clusters whole instead of splitting either one.
      */
     @Test
+    @GoldenCapture({"row-inspector-light.png", "row-inspector-dark.png"})
     void rowInspectorMatchesGoldensInLightAndDark() throws Exception {
         // A joined sequence would be the stronger emoji sample, but JavaFX draws one as boxes here
         // (no ZWJ-capable font is installed), which would capture empty glyphs instead of text.
@@ -737,6 +772,7 @@ class AdminGoldenScreenshotFxTest {
     }
 
     private static void assertGolden(WritableImage actual, String name) throws Exception {
+        GoldenWrites.record(name);
         Path output = Path.of("build", "golden-actual").resolve(name);
         Files.createDirectories(output.getParent());
         BufferedImage actualImage = toBufferedImage(actual);

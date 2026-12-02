@@ -1,128 +1,142 @@
 package com.nexus.desktop.shared.testing;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
+import java.lang.annotation.Annotation;
+import java.lang.reflect.Method;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 /**
- * Guards a desktop module's golden screenshots against both halves of the same mistake: an image
- * committed with no test that captures it, and a test that names an image no baseline holds.
+ * Guards a module's golden screenshots against every way a baseline stops being verified: a capture
+ * test deleted while its images stay on disk, a claim for an image nobody committed, or the two
+ * committed directories drifting apart in either direction.
  *
- * <p>A capture is claimed by a literal image name ({@code "login-light.png"}) or by the stem it is
- * built from ({@code captureLightAndDark(..., "accounts")} producing {@code accounts-light.png} and
- * {@code accounts-dark.png}). Deleting a capture method therefore fails this check with the images
- * it orphaned, instead of leaving them on disk where nothing verifies them and no reviewer notices.
+ * <p>Claims come from {@link GoldenCapture} on JUnit test methods only; source text is never read, so
+ * a comment cannot make an image look covered and deleting the method removes the claim.
+ *
+ * <p>{@code golden/} and {@code golden-ci/} are compared by filename, not bytes: the same screen
+ * rasterizes slightly differently on a developer machine and the hosted runner, but the set of
+ * screens must match.
  */
 public final class GoldenBaselines {
 
-    private static final Pattern CLAIMED_IMAGE =
-            Pattern.compile("\"([A-Za-z0-9][A-Za-z0-9._-]*\\.png)\"");
-    private static final List<String> BASELINE_DIRECTORIES = List.of("golden", "golden-ci");
-    private static final List<String> THEME_SUFFIXES = List.of("-light", "-dark");
+    static final String JUNIT_TEST = "org.junit.jupiter.api.Test";
+    static final String JUNIT_DISABLED = "org.junit.jupiter.api.Disabled";
+
+    private static final String LOCAL = "golden";
+    private static final String HOSTED = "golden-ci";
 
     private GoldenBaselines() {
     }
 
     /**
-     * Fails when {@code module}'s {@code golden/} and {@code golden-ci/} disagree, when either holds
-     * an image no onwards test claims, or when a test claims an image either directory lacks.
+     * Fails when {@code module}'s baselines and the claims declared by {@code captureSuites} disagree.
      *
      * @param module the Gradle module directory, such as {@code desktop-user}
+     * @param captureSuites the test classes carrying {@link GoldenCapture} declarations
      */
-    public static void assertClaimed(String module) throws IOException {
-        Path moduleDirectory = moduleDirectory(module);
-        String sources = sourcesOf(moduleDirectory.resolve("src/fxTest/java"));
+    public static void assertClaimed(String module, Class<?>... captureSuites) throws IOException {
+        assertClaimed(moduleDirectory(module), captureSuites);
+    }
 
-        Set<String> baselines = new TreeSet<>();
+    /** The form {@link GoldenBaselinesTest} drives with a synthetic module directory. */
+    static void assertClaimed(Path moduleDirectory, Class<?>... captureSuites) throws IOException {
         List<String> problems = new ArrayList<>();
-        for (String directory : BASELINE_DIRECTORIES) {
-            Set<String> images = imagesIn(moduleDirectory.resolve("src/fxTest/resources").resolve(directory));
-            if (images.isEmpty()) {
-                problems.add("src/fxTest/resources/" + directory + " holds no golden images");
-            }
-            for (String claimed : stringsMatching(sources)) {
-                if (!images.contains(claimed)) {
-                    problems.add("a test captures " + claimed + " but src/fxTest/resources/"
-                            + directory + " does not hold it");
+        Path resources = moduleDirectory.resolve("src/fxTest/resources");
+        Set<String> local = imagesIn(resources.resolve(LOCAL), problems);
+        Set<String> hosted = imagesIn(resources.resolve(HOSTED), problems);
+
+        for (String image : local) {
+            if (!hosted.contains(image)) problems.add(image + " is in " + LOCAL + "/ but not " + HOSTED + "/");
+        }
+        for (String image : hosted) {
+            if (!local.contains(image)) problems.add(image + " is in " + HOSTED + "/ but not " + LOCAL + "/");
+        }
+
+        Map<String, String> claimed = new TreeMap<>();
+        Map<String, String> disabled = new TreeMap<>();
+        List<String> duplicates = new ArrayList<>();
+        for (Class<?> suite : captureSuites) {
+            boolean suiteDisabled = hasAnnotation(suite.getAnnotations(), JUNIT_DISABLED);
+            for (Method method : suite.getDeclaredMethods()) {
+                GoldenCapture capture = method.getAnnotation(GoldenCapture.class);
+                if (capture == null) continue;
+                String claimant = suite.getSimpleName() + "." + method.getName();
+                if (!hasAnnotation(method.getAnnotations(), JUNIT_TEST)) {
+                    problems.add("@" + GoldenCapture.class.getSimpleName() + " is on " + claimant
+                            + ", which is not a JUnit @Test method, so JUnit never runs it");
                 }
-            }
-            baselines.addAll(images);
-            if (!directory.equals(BASELINE_DIRECTORIES.get(0))) {
-                Set<String> first = imagesIn(moduleDirectory.resolve("src/fxTest/resources")
-                        .resolve(BASELINE_DIRECTORIES.get(0)));
-                for (String onlyHere : new TreeSet<>(images)) {
-                    if (!first.contains(onlyHere)) {
-                        problems.add(onlyHere + " is in " + directory + " only; both directories are committed");
+                boolean inactive = suiteDisabled || hasAnnotation(method.getAnnotations(), JUNIT_DISABLED);
+                for (String image : capture.value()) {
+                    if (inactive) {
+                        disabled.putIfAbsent(image, claimant);
+                        continue;
+                    }
+                    String previous = claimed.putIfAbsent(image, claimant);
+                    if (previous != null) {
+                        duplicates.add(image + " is claimed by both " + previous + " and " + claimant);
                     }
                 }
             }
         }
+        problems.addAll(duplicates);
 
-        for (String baseline : baselines) {
-            if (!claimed(baseline, sources)) {
-                problems.add("no test claims " + baseline + "; a capture was removed or the method that"
+        Set<String> declared = new TreeSet<>(claimed.keySet());
+        declared.addAll(disabled.keySet());
+        for (String image : declared) {
+            if (!local.contains(image)) problems.add("a test claims " + image + " but " + LOCAL + "/ does not hold it");
+            if (!hosted.contains(image)) {
+                problems.add("a test claims " + image + " but " + HOSTED + "/ does not hold it");
+            }
+            if (!claimed.containsKey(image)) {
+                problems.add(image + " is not covered: its only capture, " + disabled.get(image) + ", is @Disabled");
+            }
+        }
+
+        Set<String> committed = new TreeSet<>(local);
+        committed.addAll(hosted);
+        for (String image : committed) {
+            if (!declared.contains(image)) {
+                problems.add("no test claims " + image + "; a capture was removed or the method that"
                         + " used it was deleted");
             }
         }
 
         if (!problems.isEmpty()) {
-            throw new AssertionError(module + " golden baselines are inconsistent (" + problems.size()
-                    + "):\n  " + String.join("\n  ", problems)
-                    + "\nEvery committed baseline must be captured by a test, and every captured image"
-                    + " must be committed to both golden/ and golden-ci/.");
+            throw new AssertionError(moduleDirectory.getFileName() + " golden baselines are inconsistent ("
+                    + problems.size() + "):\n  " + String.join("\n  ", problems)
+                    + "\nEvery image in " + LOCAL + "/ must exist in " + HOSTED + "/ with the same name,"
+                    + " every committed image must be declared by a running @Test's @GoldenCapture,"
+                    + " and every declared image must be committed to both.");
         }
     }
 
-    /** Whether any test text names {@code image}, whole or as the stem a capture helper suffixes. */
-    private static boolean claimed(String image, String sources) {
-        if (sources.contains("\"" + image + "\"")) return true;
-        String stem = image.substring(0, image.length() - ".png".length());
-        if (sources.contains("\"" + stem + "\"")) return true;
-        for (String suffix : THEME_SUFFIXES) {
-            if (stem.endsWith(suffix)
-                    && sources.contains("\"" + stem.substring(0, stem.length() - suffix.length()) + "\"")) {
-                return true;
-            }
+    /** Reads one baseline directory, reporting a missing directory instead of treating it as empty. */
+    private static Set<String> imagesIn(Path directory, List<String> problems) throws IOException {
+        Set<String> images = new TreeSet<>();
+        if (!Files.isDirectory(directory)) {
+            problems.add("src/fxTest/resources/" + directory.getFileName() + " does not exist");
+            return images;
         }
-        return false;
-    }
-
-    private static Set<String> stringsMatching(String sources) {
-        Set<String> names = new TreeSet<>();
-        Matcher matcher = CLAIMED_IMAGE.matcher(sources);
-        while (matcher.find()) names.add(matcher.group(1));
-        return names;
-    }
-
-    private static Set<String> imagesIn(Path directory) throws IOException {
-        if (!Files.isDirectory(directory)) return Set.of();
-        Set<String> names = new TreeSet<>();
         try (Stream<Path> paths = Files.list(directory)) {
             paths.filter(path -> path.getFileName().toString().endsWith(".png"))
-                    .forEach(path -> names.add(path.getFileName().toString()));
+                    .forEach(path -> images.add(path.getFileName().toString()));
         }
-        return names;
+        return images;
     }
 
-    private static String sourcesOf(Path sourceDirectory) throws IOException {
-        if (!Files.isDirectory(sourceDirectory)) {
-            throw new IllegalStateException("No fxTest sources at " + sourceDirectory);
+    private static boolean hasAnnotation(Annotation[] annotations, String type) {
+        for (Annotation annotation : annotations) {
+            if (annotation.annotationType().getName().equals(type)) return true;
         }
-        StringBuilder sources = new StringBuilder();
-        try (Stream<Path> paths = Files.walk(sourceDirectory)) {
-            for (Path path : paths.filter(file -> file.toString().endsWith(".java")).toList()) {
-                sources.append(Files.readString(path, StandardCharsets.UTF_8)).append('\n');
-            }
-        }
-        return sources.toString();
+        return false;
     }
 
     /** The module directory, whether the tests run from the repository root or from the module. */
