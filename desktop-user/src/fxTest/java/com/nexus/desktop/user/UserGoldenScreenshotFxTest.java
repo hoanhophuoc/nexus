@@ -83,7 +83,7 @@ class UserGoldenScreenshotFxTest {
      * the committed image. The popup is photographed up to this column, left of the scrollbar, where
      * both machines render the same rows on the same surface.
      */
-    private static final int COMBO_POPUP_VIEW_WIDTH = 552;
+    private static final int COMBO_POPUP_VIEW_WIDTH = 2000; // PROBE: whole popup
 
     @BeforeEach
     void recordOnlyThisTestsGoldens() {
