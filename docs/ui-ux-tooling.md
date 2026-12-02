@@ -108,6 +108,12 @@ while it is open. They are regenerated like the screens, scoped to that one test
 into the single committed `golden/` set, which the hosted runner reproduces within the pixel
 tolerance. The ComboBox popup is captured up to column 552 because its width, and with it the
 position of its scrollbar, follows the platform's text metrics; the menu popup is captured whole.
+The cropped columns hold the scroll bar, so the same test asserts it structurally instead: the
+vertical scroll bar is present in the popup's list, its width is the themed 10 px, and its thumb's
+background resolves to `-color-border-strong` in both themes. Whether the bar is shown is not
+asserted, because that follows whether the list overflows: the shipped popup overflows in one theme
+and fits exactly in the other, so the same bar reports shown in light and hidden in dark on one
+machine.
 Removing the popup class stamping fails these baselines while every screen golden still matches. Static copies of the four images, for
 reviewing a popup from the repository page, live in `docs/golden/` and are indexed from
 `docs/README.md`.
