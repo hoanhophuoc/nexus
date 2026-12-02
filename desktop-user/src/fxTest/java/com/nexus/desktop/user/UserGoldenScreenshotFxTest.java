@@ -68,11 +68,13 @@ class UserGoldenScreenshotFxTest {
     private static final double MAX_RATIO = 0.0075;
     private static final int MAX_DELTA = 16;
     /**
-     * One machine's text metrics can size a capture a couple of pixels apart from another's, which is
-     * why a popup is allowed this much size drift. Whatever the smaller image does not cover still
-     * counts as differing pixels, so the drift spends the same 0.75% budget as any other change.
+     * A ComboBox popup is as wide as the platform's text metrics make the combo's list, and its
+     * scrollbar sits on that edge: the two pixels of width a font difference adds moved the whole
+     * scrollbar, which turned 1.7% of the capture into noise and made the hosted runner disagree with
+     * the committed image. The popup is photographed up to this column, left of the scrollbar, where
+     * both machines render the same rows on the same surface.
      */
-    private static final int MAX_SIZE_DRIFT = 2;
+    private static final int COMBO_POPUP_VIEW_WIDTH = 552;
 
     @BeforeEach
     void recordOnlyThisTestsGoldens() {
@@ -296,7 +298,7 @@ class UserGoldenScreenshotFxTest {
                 ComboBox<?> gender = (ComboBox<?>) onFx(() -> account.lookup("#profileGenderField"));
                 assertThat(gender).as("the account gender choice").isNotNull();
                 Parent comboPopup = openPopup(gender::show, ".list-view");
-                capturePopup(comboPopup, "popup-combo-light.png");
+                capturePopup(comboPopup, COMBO_POPUP_VIEW_WIDTH, "popup-combo-light.png");
 
                 onFx(() -> {
                     theme.setTheme(Theme.DARK);
@@ -304,7 +306,7 @@ class UserGoldenScreenshotFxTest {
                 });
                 waitForFx(() -> comboPopup.getStyleClass().contains("theme-dark"),
                         Duration.ofSeconds(10));
-                capturePopup(comboPopup, "popup-combo-dark.png");
+                capturePopup(comboPopup, COMBO_POPUP_VIEW_WIDTH, "popup-combo-dark.png");
                 onFx(() -> {
                     gender.hide();
                     return true;
@@ -566,11 +568,34 @@ class UserGoldenScreenshotFxTest {
     }
 
     /** Captures the popup itself: it lives in a window of its own, so the stage capture misses it. */
+    /**
+     * Captures the popup itself: it lives in a window of its own, so the stage capture misses it. The
+     * width it is photographed at is given, never taken from the platform's text metrics.
+     */
+    /** Captures the popup itself, at the width it has: it lives in a window of its own. */
     private static void capturePopup(Parent popup, String name) throws Exception {
         WritableImage image = onFx(() -> {
             popup.applyCss();
             popup.layout();
             return popup.snapshot(new SnapshotParameters(), null);
+        });
+        assertGolden(image, name);
+    }
+
+    /**
+     * Captures the popup up to {@code viewWidth}, leaving out the edge its platform-dependent width
+     * moves; the rows and the popup surface are still photographed.
+     */
+    private static void capturePopup(Parent popup, int viewWidth, String name) throws Exception {
+        WritableImage image = onFx(() -> {
+            popup.applyCss();
+            popup.layout();
+            WritableImage full = popup.snapshot(new SnapshotParameters(), null);
+            int width = Math.min(viewWidth, (int) full.getWidth());
+            int height = (int) full.getHeight();
+            WritableImage cropped = new WritableImage(width, height);
+            cropped.getPixelWriter().setPixels(0, 0, width, height, full.getPixelReader(), 0, 0);
+            return cropped;
         });
         assertGolden(image, name);
     }
@@ -923,23 +948,15 @@ class UserGoldenScreenshotFxTest {
             golden = ImageIO.read(input);
         }
         BufferedImage actualImage = fromFx(actual);
-        int width = Math.max(golden.getWidth(), actualImage.getWidth());
-        int height = Math.max(golden.getHeight(), actualImage.getHeight());
-        assertThat(Math.abs(golden.getWidth() - actualImage.getWidth()))
-                .as("golden width drift for %s", name).isLessThanOrEqualTo(MAX_SIZE_DRIFT);
-        assertThat(Math.abs(golden.getHeight() - actualImage.getHeight()))
-                .as("golden height drift for %s", name).isLessThanOrEqualTo(MAX_SIZE_DRIFT);
+        assertThat(golden.getWidth()).isEqualTo(actualImage.getWidth());
+        assertThat(golden.getHeight()).isEqualTo(actualImage.getHeight());
         long different = 0;
-        for (int y = 0; y < height; y++) {
-            for (int x = 0; x < width; x++) {
-                if (x >= golden.getWidth() || y >= golden.getHeight()
-                        || x >= actualImage.getWidth() || y >= actualImage.getHeight()
-                        || differs(golden.getRGB(x, y), actualImage.getRGB(x, y))) {
-                    different++;
-                }
+        for (int y = 0; y < golden.getHeight(); y++) {
+            for (int x = 0; x < golden.getWidth(); x++) {
+                if (differs(golden.getRGB(x, y), actualImage.getRGB(x, y))) different++;
             }
         }
-        double ratio = (double) different / ((long) width * height);
+        double ratio = (double) different / (golden.getWidth() * (double) golden.getHeight());
         assertThat(ratio).as("golden mismatch ratio for %s (actual: %s)", name, output)
                 .isLessThanOrEqualTo(MAX_RATIO);
     }
