@@ -114,6 +114,11 @@ background resolves to `-color-border-strong` in both themes. Whether the bar is
 asserted, because that follows whether the list overflows: the shipped popup overflows in one theme
 and fits exactly in the other, so the same bar reports shown in light and hidden in dark on one
 machine.
+A popup's root carries the automatic `root` class, which paints the page token `-color-bg`, and that
+page colour is what the cropped columns hold beside the thumb: 528 px of it in the developer
+capture, against the surface colour on the hosted runner. The thumb columns agree exactly across
+machines, so the difference is when that gutter is painted, not how the scroll bar is styled. It is
+unpinned and reviewed by eye, not gated.
 Removing the popup class stamping fails these baselines while every screen golden still matches. Static copies of the four images, for
 reviewing a popup from the repository page, live in `docs/golden/` and are indexed from
 `docs/README.md`.
