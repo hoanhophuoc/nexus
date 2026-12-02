@@ -567,12 +567,10 @@ class UserGoldenScreenshotFxTest {
         return null;
     }
 
-    /** Captures the popup itself: it lives in a window of its own, so the stage capture misses it. */
     /**
-     * Captures the popup itself: it lives in a window of its own, so the stage capture misses it. The
-     * width it is photographed at is given, never taken from the platform's text metrics.
+     * Captures the popup whole, at the width it has: it lives in a window of its own, so the stage
+     * capture misses it. Only for popups whose width does not follow the platform's text metrics.
      */
-    /** Captures the popup itself, at the width it has: it lives in a window of its own. */
     private static void capturePopup(Parent popup, String name) throws Exception {
         WritableImage image = onFx(() -> {
             popup.applyCss();
@@ -584,7 +582,9 @@ class UserGoldenScreenshotFxTest {
 
     /**
      * Captures the popup up to {@code viewWidth}, leaving out the edge its platform-dependent width
-     * moves; the rows and the popup surface are still photographed.
+     * moves; the rows and the popup surface are still photographed. A narrower image still fails the
+     * exact size check, and keeping {@code viewWidth} below the narrowest reviewed width is what makes
+     * the capture reproducible rather than merely tolerant.
      */
     private static void capturePopup(Parent popup, int viewWidth, String name) throws Exception {
         WritableImage image = onFx(() -> {
