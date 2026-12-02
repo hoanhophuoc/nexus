@@ -16,9 +16,12 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.MenuButton;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListView;
+import javafx.scene.control.ScrollBar;
 import javafx.scene.control.TextField;
 import javafx.scene.image.PixelReader;
 import javafx.scene.image.WritableImage;
+import javafx.scene.layout.Background;
+import javafx.scene.layout.Region;
 import javafx.scene.paint.Color;
 import javafx.stage.PopupWindow;
 import javafx.stage.Stage;
@@ -67,6 +70,9 @@ class UserGoldenScreenshotFxTest {
     private static final String GOLDEN_DIR = "golden";
     private static final double MAX_RATIO = 0.0075;
     private static final int MAX_DELTA = 16;
+    /** {@code -color-border-strong}, which the scroll bar's thumb takes in each theme. */
+    private static final Color LIGHT_SCROLL_THUMB = Color.web("#7B8798");
+    private static final Color DARK_SCROLL_THUMB = Color.web("#607189");
     /**
      * A ComboBox popup is as wide as the platform's text metrics make the combo's list, and its
      * scrollbar sits on that edge: the two pixels of width a font difference adds moved the whole
@@ -299,6 +305,7 @@ class UserGoldenScreenshotFxTest {
                 assertThat(gender).as("the account gender choice").isNotNull();
                 Parent comboPopup = openPopup(gender::show, ".list-view");
                 capturePopup(comboPopup, COMBO_POPUP_VIEW_WIDTH, "popup-combo-light.png");
+                assertScrollBarIsThemed(comboPopup, LIGHT_SCROLL_THUMB);
 
                 onFx(() -> {
                     theme.setTheme(Theme.DARK);
@@ -307,6 +314,7 @@ class UserGoldenScreenshotFxTest {
                 waitForFx(() -> comboPopup.getStyleClass().contains("theme-dark"),
                         Duration.ofSeconds(10));
                 capturePopup(comboPopup, COMBO_POPUP_VIEW_WIDTH, "popup-combo-dark.png");
+                assertScrollBarIsThemed(comboPopup, DARK_SCROLL_THUMB);
                 onFx(() -> {
                     gender.hide();
                     return true;
@@ -598,6 +606,30 @@ class UserGoldenScreenshotFxTest {
             return cropped;
         });
         assertGolden(image, name);
+    }
+
+    /**
+     * The scroll bar sits in the columns {@link #COMBO_POPUP_VIEW_WIDTH} leaves out of the capture, so
+     * what it is comes from here instead of the image: present in the popup's list, the themed width,
+     * and carrying the theme's thumb colour. Its gutter and corner are left to review, since two
+     * machines fill them differently even with the bar anchored to the same edge.
+     *
+     * <p>Visibility is deliberately not asserted: it is a layout outcome, not styling. The shipped
+     * list overflows by a hair in one theme and fits exactly in the other, so the same bar reports
+     * shown in light and hidden in dark on one machine. Asserting that would fail for a reason that is
+     * not a regression.
+     */
+    private static void assertScrollBarIsThemed(Parent popup, Color thumbFill) throws Exception {
+        Node node = onFx(() -> popup.lookup(".scroll-bar:vertical"));
+        assertThat(node).as("the combo popup's vertical scroll bar").isInstanceOf(ScrollBar.class);
+        ScrollBar scrollBar = (ScrollBar) node;
+        assertThat(onFx(scrollBar::getPrefWidth)).as("the scroll bar's themed width").isEqualTo(10.0);
+        Node thumb = onFx(() -> scrollBar.lookup(".thumb"));
+        assertThat(thumb).as("the scroll bar's thumb").isInstanceOf(Region.class);
+        Background background = onFx(((Region) thumb)::getBackground);
+        assertThat(background).as("the thumb's background").isNotNull();
+        assertThat(background.getFills()).as("the thumb's background fills").isNotEmpty();
+        assertThat(background.getFills().getFirst().getFill()).isEqualTo(thumbFill);
     }
 
     /**
