@@ -67,6 +67,14 @@
     -fx-text-fill: -color-text;
 }
 
+/* A popup is a surface, not a page. Its root carries the automatic "root" class as well, which paints
+   -color-bg behind the popup's own content; where a popup's list has not painted around its scroll
+   bar, that page colour showed through, and two machines captured the same gap with different
+   pixels. Pinning the root to the surface token makes that edge the same everywhere. */
+.popup {
+    -fx-background-color: -color-surface;
+}
+
 .app-root {
     -fx-background-color: -color-bg;
 }

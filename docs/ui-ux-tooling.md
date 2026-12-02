@@ -114,6 +114,11 @@ background resolves to `-color-border-strong` in both themes. Whether the bar is
 asserted, because that follows whether the list overflows: the shipped popup overflows in one theme
 and fits exactly in the other, so the same bar reports shown in light and hidden in dark on one
 machine.
+A popup's root carries the automatic `root` class, which paints the page token `-color-bg`; `.popup`
+pins it to `-color-surface` instead, so the colour behind a popup's own content is the surface on
+every machine. Without that pin, any place the content has not painted — a gap beside its scroll
+bar, a rounded corner — shows the page colour, and two machines captured the same gap with
+different pixels.
 Removing the popup class stamping fails these baselines while every screen golden still matches. Static copies of the four images, for
 reviewing a popup from the repository page, live in `docs/golden/` and are indexed from
 `docs/README.md`.
