@@ -22,49 +22,38 @@ class GoldenBaselinesTest {
     Path module;
 
     @Test
-    void matchingDirectoriesWithCompleteClaimsPass() throws IOException {
-        both("accounts-light.png", "accounts-dark.png");
+    void matchingDirectoryWithCompleteClaimsPass() throws IOException {
+        baselines("accounts-light.png", "accounts-dark.png");
 
         assertThatCode(() -> check(Accounts.class)).doesNotThrowAnyException();
     }
 
     @Test
-    void imageOnlyInGoldenIsReportedAsMissingFromGoldenCi() throws IOException {
-        images("golden", "accounts-light.png", "accounts-dark.png");
-        images("golden-ci", "accounts-dark.png");
-
-        assertThat(failure(Accounts.class).getMessage())
-                .contains("accounts-light.png is in golden/ but not golden-ci/");
-    }
-
-    @Test
-    void imageOnlyInGoldenCiIsReportedAsMissingFromGolden() throws IOException {
-        images("golden", "accounts-dark.png");
-        images("golden-ci", "accounts-light.png", "accounts-dark.png");
-
-        assertThat(failure(Accounts.class).getMessage())
-                .contains("accounts-light.png is in golden-ci/ but not golden/");
-    }
-
-    @Test
     void committedBaselineWithNoClaimFails() throws IOException {
-        both("accounts-light.png", "accounts-dark.png", "reset-light.png");
+        baselines("accounts-light.png", "accounts-dark.png", "reset-light.png");
 
         assertThat(failure(Accounts.class).getMessage()).contains("no test claims reset-light.png");
     }
 
     @Test
-    void declaredImageMissingFromBothDirectoriesFails() throws IOException {
-        both("accounts-light.png", "accounts-dark.png");
+    void declaredImageMissingFromTheDirectoryFails() throws IOException {
+        baselines("accounts-light.png", "accounts-dark.png");
 
         assertThat(failure(Reports.class).getMessage())
-                .contains("a test claims report-dark.png but golden/ does not hold it")
-                .contains("a test claims report-dark.png but golden-ci/ does not hold it");
+                .contains("a test claims report-dark.png but golden/ does not hold it");
+    }
+
+    @Test
+    void missingBaselineDirectoryIsReported() throws IOException {
+        Files.createDirectories(module.resolve("src/fxTest/resources"));
+
+        assertThat(failure(Accounts.class).getMessage())
+                .contains("src/fxTest/resources/golden does not exist");
     }
 
     @Test
     void sourceTextAndCommentsDoNotClaimAnImage() throws IOException {
-        both("login-light.png");
+        baselines("login-light.png");
         Path sources = module.resolve("src/fxTest/java/com/example");
         Files.createDirectories(sources);
         Files.writeString(sources.resolve("Decoy.java"),
@@ -79,19 +68,18 @@ class GoldenBaselinesTest {
 
     @Test
     void concatenatedNamesAreCoveredByTheDeclaration() throws IOException {
-        both("accounts-light.png", "accounts-dark.png");
+        baselines("accounts-light.png", "accounts-dark.png");
 
         assertThatCode(() -> check(Concatenated.class)).doesNotThrowAnyException();
 
-        Files.delete(module.resolve("src/fxTest/resources/golden-ci/accounts-dark.png"));
+        Files.delete(module.resolve("src/fxTest/resources/golden/accounts-dark.png"));
         assertThat(failure(Concatenated.class).getMessage())
-                .contains("accounts-dark.png is in golden/ but not golden-ci/")
-                .contains("a test claims accounts-dark.png but golden-ci/ does not hold it");
+                .contains("a test claims accounts-dark.png but golden/ does not hold it");
     }
 
     @Test
     void disabledCaptureIsReportedAsUncovered() throws IOException {
-        both("accounts-light.png");
+        baselines("accounts-light.png");
 
         assertThat(failure(DisabledCapture.class).getMessage()).contains(
                 "accounts-light.png is not covered: its only capture,"
@@ -100,7 +88,7 @@ class GoldenBaselinesTest {
 
     @Test
     void claimOnAMethodJUnitNeverRunsIsReported() throws IOException {
-        both("accounts-light.png");
+        baselines("accounts-light.png");
 
         assertThat(failure(NotATest.class).getMessage())
                 .contains("is on NotATest.captures, which is not a JUnit @Test method");
@@ -108,7 +96,7 @@ class GoldenBaselinesTest {
 
     @Test
     void duplicateClaimIsReported() throws IOException {
-        both("accounts-light.png");
+        baselines("accounts-light.png");
 
         assertThat(failure(TwoClaimants.class).getMessage())
                 .contains("accounts-light.png is claimed by both"
@@ -125,13 +113,8 @@ class GoldenBaselinesTest {
         return error;
     }
 
-    private void both(String... images) throws IOException {
-        images("golden", images);
-        images("golden-ci", images);
-    }
-
-    private void images(String directory, String... names) throws IOException {
-        Path resolved = module.resolve("src/fxTest/resources").resolve(directory);
+    private void baselines(String... names) throws IOException {
+        Path resolved = module.resolve("src/fxTest/resources/golden");
         Files.createDirectories(resolved);
         for (String name : names) {
             Files.writeString(resolved.resolve(name), name);

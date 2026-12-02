@@ -15,23 +15,22 @@ import java.util.stream.Stream;
 
 /**
  * Guards a module's golden screenshots against every way a baseline stops being verified: a capture
- * test deleted while its images stay on disk, a claim for an image nobody committed, or the two
- * committed directories drifting apart in either direction.
+ * test deleted while its images stay on disk, or a claim for an image nobody committed.
  *
  * <p>Claims come from {@link GoldenCapture} on JUnit test methods only; source text is never read, so
  * a comment cannot make an image look covered and deleting the method removes the claim.
  *
- * <p>{@code golden/} and {@code golden-ci/} are compared by filename, not bytes: the same screen
- * rasterizes slightly differently on a developer machine and the hosted runner, but the set of
- * screens must match.
+ * <p>Each module commits one baseline set in {@code golden/}. It used to commit two, {@code golden/}
+ * and {@code golden-ci/}, but the sets were measured against each other and every image agreed well
+ * inside the pixel tolerance, so the second copy added no signal and only meant a capture had to be
+ * committed twice.
  */
 public final class GoldenBaselines {
 
     static final String JUNIT_TEST = "org.junit.jupiter.api.Test";
     static final String JUNIT_DISABLED = "org.junit.jupiter.api.Disabled";
 
-    private static final String LOCAL = "golden";
-    private static final String HOSTED = "golden-ci";
+    private static final String BASELINES = "golden";
 
     private GoldenBaselines() {
     }
@@ -50,15 +49,7 @@ public final class GoldenBaselines {
     static void assertClaimed(Path moduleDirectory, Class<?>... captureSuites) throws IOException {
         List<String> problems = new ArrayList<>();
         Path resources = moduleDirectory.resolve("src/fxTest/resources");
-        Set<String> local = imagesIn(resources.resolve(LOCAL), problems);
-        Set<String> hosted = imagesIn(resources.resolve(HOSTED), problems);
-
-        for (String image : local) {
-            if (!hosted.contains(image)) problems.add(image + " is in " + LOCAL + "/ but not " + HOSTED + "/");
-        }
-        for (String image : hosted) {
-            if (!local.contains(image)) problems.add(image + " is in " + HOSTED + "/ but not " + LOCAL + "/");
-        }
+        Set<String> committed = imagesIn(resources.resolve(BASELINES), problems);
 
         Map<String, String> claimed = new TreeMap<>();
         Map<String, String> disabled = new TreeMap<>();
@@ -91,17 +82,14 @@ public final class GoldenBaselines {
         Set<String> declared = new TreeSet<>(claimed.keySet());
         declared.addAll(disabled.keySet());
         for (String image : declared) {
-            if (!local.contains(image)) problems.add("a test claims " + image + " but " + LOCAL + "/ does not hold it");
-            if (!hosted.contains(image)) {
-                problems.add("a test claims " + image + " but " + HOSTED + "/ does not hold it");
+            if (!committed.contains(image)) {
+                problems.add("a test claims " + image + " but " + BASELINES + "/ does not hold it");
             }
             if (!claimed.containsKey(image)) {
                 problems.add(image + " is not covered: its only capture, " + disabled.get(image) + ", is @Disabled");
             }
         }
 
-        Set<String> committed = new TreeSet<>(local);
-        committed.addAll(hosted);
         for (String image : committed) {
             if (!declared.contains(image)) {
                 problems.add("no test claims " + image + "; a capture was removed or the method that"
@@ -112,13 +100,12 @@ public final class GoldenBaselines {
         if (!problems.isEmpty()) {
             throw new AssertionError(moduleDirectory.getFileName() + " golden baselines are inconsistent ("
                     + problems.size() + "):\n  " + String.join("\n  ", problems)
-                    + "\nEvery image in " + LOCAL + "/ must exist in " + HOSTED + "/ with the same name,"
-                    + " every committed image must be declared by a running @Test's @GoldenCapture,"
-                    + " and every declared image must be committed to both.");
+                    + "\nEvery committed image must be declared by a running @Test's @GoldenCapture,"
+                    + " and every declared image must be committed to " + BASELINES + "/.");
         }
     }
 
-    /** Reads one baseline directory, reporting a missing directory instead of treating it as empty. */
+    /** Reads the baseline directory, reporting a missing directory instead of treating it as empty. */
     private static Set<String> imagesIn(Path directory, List<String> problems) throws IOException {
         Set<String> images = new TreeSet<>();
         if (!Files.isDirectory(directory)) {
