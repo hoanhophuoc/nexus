@@ -105,8 +105,10 @@ for the same contract — `popup-combo-light/dark.png` and `popup-menu-light/dar
 the live popup window itself, since a popup is not part of the stage capture, with the theme changed
 while it is open. They are regenerated like the screens, scoped to that one test:
 `USER_UPDATE_GOLDENS=true ./gradlew :desktop-user:fxTest --tests '*UserGoldenScreenshotFxTest.openPopupsKeepTheirThemeAcrossAFlip'`
-(and the same with `GOLDEN_BASELINE=ci` for `golden-ci`). Removing the popup class stamping fails
-these baselines while every screen golden still matches. Static copies of the four images, for
+into the single committed `golden/` set, which the hosted runner reproduces within the pixel
+tolerance. The ComboBox popup is captured up to column 552 because its width, and with it the
+position of its scrollbar, follows the platform's text metrics; the menu popup is captured whole.
+Removing the popup class stamping fails these baselines while every screen golden still matches. Static copies of the four images, for
 reviewing a popup from the repository page, live in `docs/golden/` and are indexed from
 `docs/README.md`.
 

@@ -50,16 +50,15 @@ import static com.nexus.desktop.shared.testing.FxThread.onFx;
 
 /**
  * Golden screenshots for the two new admin workspaces. Goldens are generated with
- * {@code ADMIN_UPDATE_GOLDENS=true} and compared with a small reviewed pixel tolerance.
- * CI compares against {@code golden-ci}, generated on the hosted Linux runner, so
- * distribution-specific text rasterization does not require a loose tolerance.
+ * {@code ADMIN_UPDATE_GOLDENS=true} and compared with a small reviewed pixel tolerance. One baseline
+ * set is committed: the hosted runner reproduces a developer-machine capture within that tolerance,
+ * so a capture is not committed twice.
  */
 class AdminGoldenScreenshotFxTest {
     private static final String BASE = "com.nexus.desktop.admin.i18n.messages";
     private static final int WIDTH = 1180;
     private static final int HEIGHT = 780;
-    private static final String GOLDEN_DIR = "ci".equalsIgnoreCase(System.getenv("GOLDEN_BASELINE"))
-            ? "golden-ci" : "golden";
+    private static final String GOLDEN_DIR = "golden";
     private static final double MAX_DIFFERENT_PIXEL_RATIO = 0.0075;
     private static final int MAX_CHANNEL_DELTA = 16;
 
