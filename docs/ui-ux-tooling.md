@@ -117,6 +117,15 @@ background resolves to `-color-border-strong` in both themes. Whether the bar is
 asserted, because that follows whether the list overflows: the shipped popup overflows in one theme
 and fits exactly in the other, so the same bar reports shown in light and hidden in dark on one
 machine.
+A popup owns a window of its own, so its first painted frame arrives on its own schedule: a snapshot
+taken in the same pass as `applyCss` and `layout` can sample the list before its surface has painted
+over the page colour behind it. `capturePopup` therefore goes through `snapshotPainted`, which
+applies CSS and layout, waits for two pulses to start, and only then snapshots. With that in place a
+settled capture of the shipped ComboBox popup holds no `-color-bg` pixel at all, and three
+consecutive runs produced byte-identical images and full sizes of 570x129 (light) and 570x131 (dark).
+Photographing the popup whole was then measured on the hosted runner: it renders the same popup 568
+px wide, and the exact size assertion fails on that (`expected: 568 but was: 570`), so the crop stays
+until the two machines agree on the width.
 A popup's root carries the automatic `root` class, which paints the page token `-color-bg`, and that
 page colour is what the cropped columns hold beside the thumb: 528 px of it in the developer
 capture, against the surface colour on the hosted runner. The thumb columns agree exactly across
