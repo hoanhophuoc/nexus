@@ -23,6 +23,8 @@ import javafx.scene.image.WritableImage;
 import javafx.scene.layout.Background;
 import javafx.scene.layout.Region;
 import javafx.scene.paint.Color;
+import javafx.scene.text.Font;
+import javafx.scene.text.Text;
 import javafx.stage.PopupWindow;
 import javafx.stage.Stage;
 import javafx.stage.Window;
@@ -77,13 +79,15 @@ class UserGoldenScreenshotFxTest {
     private static final Color LIGHT_SCROLL_THUMB = Color.web("#7B8798");
     private static final Color DARK_SCROLL_THUMB = Color.web("#607189");
     /**
-     * A ComboBox popup is as wide as the platform's text metrics make the combo's list, and its
-     * scrollbar sits on that edge: the two pixels of width a font difference adds moved the whole
-     * scrollbar, which turned 1.7% of the capture into noise and made the hosted runner disagree with
-     * the committed image. The popup is photographed up to this column, left of the scrollbar, where
-     * both machines render the same rows on the same surface.
+     * A ComboBox popup is as wide as the field it belongs to, so the columns its scrollbar sits in
+     * move when the platform's text metrics move the field: the two pixels of width a font difference
+     * adds moved the whole scrollbar, which turned 1.7% of the capture into noise and made the hosted
+     * runner disagree with the committed image. The popup is photographed up to this column, left of
+     * the scrollbar, where both machines render the same rows on the same surface. It is the 570 px
+     * popup minus {@link #COMBO_POPUP_EDGE_WIDTH}, so this capture and the edge strip meet with no
+     * ungated column between them and the scroll bar belongs entirely to the strip.
      */
-    private static final int COMBO_POPUP_VIEW_WIDTH = 552;
+    private static final int COMBO_POPUP_VIEW_WIDTH = 546;
     /**
      * The popup is its field's width plus 6 px of chrome, so the columns next to the right edge are
      * the only part of it the platform's text metrics do not move. Photographing that strip keeps the
@@ -317,6 +321,7 @@ class UserGoldenScreenshotFxTest {
                 Parent comboPopup = openPopup(gender::show, ".list-view");
                 capturePopup(comboPopup, COMBO_POPUP_VIEW_WIDTH, "popup-combo-light.png");
                 capturePopupEdge(comboPopup, COMBO_POPUP_EDGE_WIDTH, "popup-combo-edge-light.png");
+                assertBundledFont(comboPopup, "the ComboBox popup");
                 assertScrollBarIsThemed(comboPopup, LIGHT_SCROLL_THUMB);
 
                 onFx(() -> {
@@ -609,6 +614,26 @@ class UserGoldenScreenshotFxTest {
         WritableImage cropped = new WritableImage(width, height);
         cropped.getPixelWriter().setPixels(0, 0, width, height, full.getPixelReader(), 0, 0);
         assertGolden(cropped, name);
+    }
+
+    /**
+     * The bundled face is what makes a capture reproducible, so a popup rendering its rows in a
+     * fallback family has to fail here instead of quietly inside a budgeted pixel comparison.
+     * {@code ThemeManager} refuses to start when a font file cannot be read, but a file whose family
+     * name does not resolve leaves CSS on Modena's default face with no error at all.
+     */
+    private static void assertBundledFont(Parent popup, String what) throws Exception {
+        String families = onFx(() -> {
+            var names = new java.util.TreeSet<String>();
+            for (Node cell : popup.lookupAll(".list-cell")) {
+                if (cell instanceof javafx.scene.control.Labeled labeled
+                        && labeled.getText() != null && !labeled.getText().isBlank()) {
+                    names.add(labeled.getFont().getFamily());
+                }
+            }
+            return String.join(", ", names);
+        });
+        assertThat(families).as("the family %s renders its rows in", what).isEqualTo("Nexus Sans");
     }
 
     /**

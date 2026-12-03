@@ -110,10 +110,16 @@ into the single committed `golden/` set, which the hosted runner reproduces with
 tolerance. Every comparison writes its ratio — image name, percentage of differing pixels and the
 budget — to `build/golden-actual/diff-ratios/<image>.txt`, pass or fail, beside the
 `golden-actual` capture the CI artifact carries, so an image creeping toward the budget is visible
-before it fails. The ComboBox popup is captured up to column 552 because its width, and with it the
+before it fails. The ComboBox popup is captured up to column 546 because its width, and with it the
 position of its scrollbar, follows the platform's text metrics; the menu popup is captured whole.
 The popup has no width of its own: it is the `ComboBox` field's laid-out width at show time plus 6 px
-of popup chrome, three either side. On the account screen that field is 564 px wide, giving the
+of popup chrome, three either side. The left capture stops at column 546, the 570 px popup minus the
+edge strip, so the two images meet with no ungated column between them: 0-545 and 546-569 here, and
+on the runner's narrower 568 px popup they overlap by two columns instead, which still leaves nothing
+ungated. The rows are also asserted to render in the bundled `Nexus Sans` family: `ThemeManager`
+refuses to start when a font file cannot be read, but a file whose family name does not resolve would
+leave CSS on Modena's default face with no error, which would put every text golden on a face the
+budget was never measured against. On the account screen that field is 564 px wide, giving the
 570 px popup; the field is its own computed pref width plus an equal share of the form row, and the
 widest row of the list is only 122 px at 13 px text, so the items do not set the width. Pinning the
 field to 400 px before showing it produced a 406 px popup, which is how the chrome was measured.
@@ -135,7 +141,12 @@ settled capture of the shipped ComboBox popup holds no `-color-bg` pixel at all,
 consecutive runs produced byte-identical images and full sizes of 570x129 (light) and 570x131 (dark).
 Photographing the popup whole was then measured on the hosted runner: it renders the same popup 568
 px wide, and the exact size assertion fails on that (`expected: 568 but was: 570`), so the crop stays
-until the two machines agree on the width.
+until the two machines agree on the width. That width difference is not a font fallback: both machines
+load and resolve `Nexus Sans`, measure the same advance widths (`Prefer not to say` 102.2734375 px,
+its cell 122.2734375 px on each), and agree on the field's 1 px insets and 28.5 px arrow button. What
+differs is the `ComboBox`'s own computed pref width, 430 here against 425 on the runner, which none of
+its exposed parts accounts for; the form row's equal share then halves that into the 2 px the field
+loses, 564 against 562 wide.
 A popup's root carries the automatic `root` class, which paints the page token `-color-bg`, and that
 page colour is what the cropped columns hold beside the thumb: 528 px of it in the developer
 capture, against the surface colour on the hosted runner. The thumb columns agree exactly across
