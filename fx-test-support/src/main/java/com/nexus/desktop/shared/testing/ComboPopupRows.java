@@ -93,6 +93,40 @@ public final class ComboPopupRows {
                 .isLessThanOrEqualTo(fieldWidth + POPUP_CHROME);
     }
 
+    /**
+     * Asserts the label the closed field draws for its selected value is that label, whole.
+     *
+     * <p>The popup grows to its widest row, so it is the closed field — the one the user reads
+     * without opening anything — that a value longer than the field actually shortens. A field too
+     * narrow draws an ellipsis, which is a different string from the label the converter supplied.</p>
+     *
+     * @param what names the screen and field in failure messages
+     */
+    public static void assertClosedFieldShowsSelection(ComboBox<?> combo, String expectedLabel,
+                                                       String what) {
+        assertThat(combo).as("the %s", what).isNotNull();
+        waitForFx(() -> closedFieldText(combo) != null, Duration.ofSeconds(10));
+        // The button cell redraws its label in a layout pass, so a value changed after the scene was
+        // laid out is not on screen until one runs.
+        String drawn = onFx(() -> {
+            combo.applyCss();
+            combo.layout();
+            return closedFieldText(combo);
+        });
+        assertThat(drawn)
+                .as("the label the closed %s draws for its selected value; an ellipsis means the "
+                                + "field is narrower than its value",
+                        what)
+                .isEqualTo(expectedLabel);
+    }
+
+    /** The text the field's own button cell drew, which is what a closed ComboBox shows. */
+    private static String closedFieldText(ComboBox<?> combo) {
+        if (!(combo.lookup(".list-cell") instanceof Labeled labeled)) return null;
+        Node drawn = labeled.lookup(".text");
+        return drawn instanceof Text text ? text.getText() : null;
+    }
+
     /** The popup this ComboBox opened, found by ownership and by the list it contains. */
     private static Parent popupFor(ComboBox<?> combo) {
         Window owner = combo.getScene() == null ? null : combo.getScene().getWindow();

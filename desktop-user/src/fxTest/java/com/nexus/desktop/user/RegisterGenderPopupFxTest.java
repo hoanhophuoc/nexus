@@ -56,6 +56,11 @@ class RegisterGenderPopupFxTest {
                                 i18n.get("register.gender.other"),
                                 i18n.get("register.gender.undisclosed")),
                         "registration screen's gender list");
+                // The screen selects the longest option by default, so the closed field is the one
+                // a narrow form would visibly shorten.
+                ComboPopupRows.assertClosedFieldShowsSelection(gender,
+                        i18n.get("register.gender.undisclosed"),
+                        "registration screen's gender field");
             } finally {
                 onFx(() -> {
                     context.close();

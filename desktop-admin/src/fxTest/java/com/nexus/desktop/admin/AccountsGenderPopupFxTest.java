@@ -38,6 +38,16 @@ class AccountsGenderPopupFxTest {
         assertGenderRowsFit(Locale.forLanguageTag("vi"));
     }
 
+    private static boolean labelContaining(Parent root, String text) {
+        for (javafx.scene.Node node : root.lookupAll(".label")) {
+            if (node instanceof javafx.scene.control.Label label && label.getText() != null
+                    && label.getText().contains(text)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private static void assertGenderRowsFit(Locale locale) throws Exception {
         try (FakeAdminServer server = new FakeAdminServer(); FxWindow window = FxWindow.open()) {
             window.theme().setTheme(Theme.LIGHT);
@@ -58,6 +68,12 @@ class AccountsGenderPopupFxTest {
                     ((TableView<?>) accounts.lookup("#accountsTable")).getSelectionModel().select(0);
                     return true;
                 });
+                // Selecting a row reloads its history and friends, and the completion of that load
+                // re-applies the user's own gender to the form. Wait for it, so the choice below is
+                // not overwritten by a late callback.
+                waitForFx(() -> !labelContaining(accounts, i18n.get("admin.accounts.loginHistoryLoading"))
+                                && !labelContaining(accounts, i18n.get("admin.accounts.friendListLoading")),
+                        Duration.ofSeconds(10));
 
                 ComboBox<?> gender = (ComboBox<?>) onFx(() -> accounts.lookup("#genderField"));
                 ComboPopupRows.assertRowsFit(gender, List.of(
@@ -66,6 +82,15 @@ class AccountsGenderPopupFxTest {
                                 i18n.get("admin.gender.other"),
                                 i18n.get("admin.gender.undisclosed")),
                         "accounts screen's gender list");
+                // The fixture's own gender is not part of this contract, so the longest option is
+                // selected: the closed field is what a narrow detail column would visibly shorten.
+                onFx(() -> {
+                    gender.getSelectionModel().selectLast();
+                    return true;
+                });
+                ComboPopupRows.assertClosedFieldShowsSelection(gender,
+                        i18n.get("admin.gender.undisclosed"),
+                        "accounts screen's gender field");
             } finally {
                 onFx(() -> {
                     context.close();
