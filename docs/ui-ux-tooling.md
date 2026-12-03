@@ -141,7 +141,12 @@ settled capture of the shipped ComboBox popup holds no `-color-bg` pixel at all,
 consecutive runs produced byte-identical images and full sizes of 570x129 (light) and 570x131 (dark).
 Photographing the popup whole was then measured on the hosted runner: it renders the same popup 568
 px wide, and the exact size assertion fails on that (`expected: 568 but was: 570`), so the crop stays
-until the two machines agree on the width.
+until the two machines agree on the width. That width difference is not a font fallback: both machines
+load and resolve `Nexus Sans`, measure the same advance widths (`Prefer not to say` 102.2734375 px,
+its cell 122.2734375 px on each), and agree on the field's 1 px insets and 28.5 px arrow button. What
+differs is the `ComboBox`'s own computed pref width, 430 here against 425 on the runner, which none of
+its exposed parts accounts for; the form row's equal share then halves that into the 2 px the field
+loses, 564 against 562 wide.
 A popup's root carries the automatic `root` class, which paints the page token `-color-bg`, and that
 page colour is what the cropped columns hold beside the thumb: 528 px of it in the developer
 capture, against the surface colour on the hosted runner. The thumb columns agree exactly across
