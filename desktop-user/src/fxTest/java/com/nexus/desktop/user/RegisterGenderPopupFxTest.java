@@ -23,7 +23,6 @@ import static com.nexus.desktop.shared.testing.FxThread.onFx;
  */
 class RegisterGenderPopupFxTest {
     private static final String BASE = "com.nexus.desktop.user.i18n.messages";
-    private static final String PASSWORD = "correct horse battery staple";
 
     @Test
     void genderListRowsFitInEnglish() throws Exception {
@@ -42,9 +41,8 @@ class RegisterGenderPopupFxTest {
             UserAppContext context = new UserAppContext(window.stage(), server.origin().toString(),
                     false, null, window.theme(), i18n);
             try {
-                // The registration screen is reached from the signed-in shell, and that is the state
-                // whose field width this list has to fit.
-                context.activate(context.signIn("alice", PASSWORD.toCharArray()));
+                // The register screen is reached before sign-in, and its gender items and default
+                // selection come from the bundle alone, so this mounts it without a session.
                 Parent register = onFx(() -> ViewLoader.load(ViewLoader.REGISTER,
                         new RegisterController(context, username -> { }, () -> { }), i18n));
                 window.show(register, 560, 780, scene -> { });
