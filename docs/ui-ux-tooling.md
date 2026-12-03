@@ -100,8 +100,9 @@ surface token (`0xffffff` LIGHT, `0x151c26` DARK) on a rendered ComboBox popup. 
 covered for DatePicker, `MenuButton` context menus, tooltips and `ConfirmDialog` by
 `PopupThemeFxTest`, including reopen, a live theme flip, and that closing an owner stops its popup
 being tracked: the closed owner's popup keeps the theme it was shown under while a live owner's
-popup in the same run follows the switch. `UserGoldenScreenshotFxTest` keeps four pixel baselines
-for the same contract — `popup-combo-light/dark.png` and `popup-menu-light/dark.png` — captured from
+popup in the same run follows the switch. `UserGoldenScreenshotFxTest` keeps six pixel baselines
+for the same contract — `popup-combo-light/dark.png`, `popup-combo-edge-light/dark.png` and
+`popup-menu-light/dark.png` — captured from
 the live popup window itself, since a popup is not part of the stage capture, with the theme changed
 while it is open. They are regenerated like the screens, scoped to that one test:
 `USER_UPDATE_GOLDENS=true ./gradlew :desktop-user:fxTest --tests '*UserGoldenScreenshotFxTest.openPopupsKeepTheirThemeAcrossAFlip'`
@@ -111,9 +112,18 @@ budget — to `build/golden-actual/diff-ratios/<image>.txt`, pass or fail, besid
 `golden-actual` capture the CI artifact carries, so an image creeping toward the budget is visible
 before it fails. The ComboBox popup is captured up to column 552 because its width, and with it the
 position of its scrollbar, follows the platform's text metrics; the menu popup is captured whole.
+The popup has no width of its own: it is the `ComboBox` field's laid-out width at show time plus 6 px
+of popup chrome, three either side. On the account screen that field is 564 px wide, giving the
+570 px popup; the field is its own computed pref width plus an equal share of the form row, and the
+widest row of the list is only 122 px at 13 px text, so the items do not set the width. Pinning the
+field to 400 px before showing it produced a 406 px popup, which is how the chrome was measured.
 The cropped columns hold the scroll bar, so the same test asserts it structurally instead: the
 vertical scroll bar is present in the popup's list, its width is the themed 10 px, and its thumb's
-background resolves to `-color-border-strong` in both themes. Whether the bar is shown is not
+background resolves to `-color-border-strong` in both themes. The last 24 columns of the same
+settled capture are gated as their own images, `popup-combo-edge-light.png` and
+`popup-combo-edge-dark.png`: a right-anchored strip does not move when the popup's width does, so
+the bar, its border and the rounded corner are compared pixel by pixel in both themes even though
+the whole popup cannot be. Whether the bar is shown is not
 asserted, because that follows whether the list overflows: the shipped popup overflows in one theme
 and fits exactly in the other, so the same bar reports shown in light and hidden in dark on one
 machine.
