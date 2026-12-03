@@ -135,7 +135,7 @@ Use a consistent spacing scale derived from 4px increments. Preferred steps are 
 - Keep FXML, CSS, fonts and images under the package-aligned resource paths required by the repository.
 - Do not change application behavior, permissions, API contracts, encryption or moderation policy as a side effect of visual work.
 - Disable an action while the permission or target it needs is still loading, instead of accepting the click and then refusing it silently. A button that looks available has to be one whose action the controller will carry out; `GroupSettingsController` keeps rename and the member actions disabled until the member list says whether the signed-in user is an admin.
-- A form control must be as wide as its longest value, not its English one. The registration form lets the gender list take the space the date field does not need, because “Không muốn tiết lộ” was ellipsized in the half-width column that “Prefer not to say” fitted.
+- A form control must be as wide as its longest value, not its English one. The registration form lets the gender list take the space the date field does not need, because “Không muốn tiết lộ” was ellipsized in the half-width column that “Prefer not to say” fitted. `RegisterGenderPopupFxTest` and `AccountsGenderPopupFxTest` pin that list in both languages: each row's item label, the text the skin actually drew (an ellipsis is a different string), the width it needs against the width its popup cell was given, and the rows' width against the field, since JavaFX widens the popup to the longest row rather than clipping it. They run on the registration form and on the admin accounts detail column at the shell's 960 px minimum, so a longer translation or a narrower field fails there instead of growing the popup past the field it belongs to.
 - A clipped value is readable and copyable without a pointer, not only on hover.
 - A popup owns a scene of its own, and JavaFX gives that scene neither the application stylesheet nor the theme class, so a `ComboBox` list, a menu, a tooltip or a `Dialog` would paint with the toolkit's palette. `ThemeManager` adopts every window whose owner chain reaches a scene it styled, `PopupThemes` stamps the theme class on the popup's content nodes and re-resolves them, and the light palette is declared on `.root, .theme-light` so a popup root resolves its tokens without being the scene root. Both themes name the bundled face at 13 px, so a dark popup paints at the theme size instead of Modena's 0.85 em. `PopupThemeFxTest` reads the colours each popup actually rendered, in both themes, and `PopupKeyboardFxTest` drives the keyboard path.
 
@@ -361,8 +361,10 @@ Current known FX test classes include:
 - `desktop-user/.../PopupThemeFxTest.java`
 - `desktop-user/.../PopupKeyboardFxTest.java`
 - `desktop-user/.../GoldenBaselineCoverageFxTest.java`
+- `desktop-user/.../RegisterGenderPopupFxTest.java`
 - `desktop-admin/.../AdminDesignSystemFxTest.java`
 - `desktop-admin/.../AdminGoldenScreenshotFxTest.java`
+- `desktop-admin/.../AccountsGenderPopupFxTest.java`
 - `desktop-admin/.../AdminKeyboardFxTest.java`
 - `desktop-admin/.../RenderedAdminContrastFxTest.java`
 - `desktop-admin/.../GoldenBaselineCoverageFxTest.java`
