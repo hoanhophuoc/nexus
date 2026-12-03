@@ -84,6 +84,13 @@ class UserGoldenScreenshotFxTest {
      * both machines render the same rows on the same surface.
      */
     private static final int COMBO_POPUP_VIEW_WIDTH = 552;
+    /**
+     * The popup is its field's width plus 6 px of chrome, so the columns next to the right edge are
+     * the only part of it the platform's text metrics do not move. Photographing that strip keeps the
+     * scroll bar and the rounded corner under pixel comparison at whatever width the popup comes out;
+     * 24 px covers the themed 10 px bar, its border and the padding beside it.
+     */
+    private static final int COMBO_POPUP_EDGE_WIDTH = 24;
 
     @BeforeEach
     void recordOnlyThisTestsGoldens() {
@@ -283,6 +290,7 @@ class UserGoldenScreenshotFxTest {
     @Test
     @GoldenCapture({
             "popup-combo-light.png", "popup-combo-dark.png",
+            "popup-combo-edge-light.png", "popup-combo-edge-dark.png",
             "popup-menu-light.png", "popup-menu-dark.png"})
     void openPopupsKeepTheirThemeAcrossAFlip(@TempDir Path home) throws Exception {
         String previousHome = System.getProperty("user.home");
@@ -308,6 +316,7 @@ class UserGoldenScreenshotFxTest {
                 assertThat(gender).as("the account gender choice").isNotNull();
                 Parent comboPopup = openPopup(gender::show, ".list-view");
                 capturePopup(comboPopup, COMBO_POPUP_VIEW_WIDTH, "popup-combo-light.png");
+                capturePopupEdge(comboPopup, COMBO_POPUP_EDGE_WIDTH, "popup-combo-edge-light.png");
                 assertScrollBarIsThemed(comboPopup, LIGHT_SCROLL_THUMB);
 
                 onFx(() -> {
@@ -317,6 +326,7 @@ class UserGoldenScreenshotFxTest {
                 waitForFx(() -> comboPopup.getStyleClass().contains("theme-dark"),
                         Duration.ofSeconds(10));
                 capturePopup(comboPopup, COMBO_POPUP_VIEW_WIDTH, "popup-combo-dark.png");
+                capturePopupEdge(comboPopup, COMBO_POPUP_EDGE_WIDTH, "popup-combo-edge-dark.png");
                 assertScrollBarIsThemed(comboPopup, DARK_SCROLL_THUMB);
                 onFx(() -> {
                     gender.hide();
@@ -599,6 +609,22 @@ class UserGoldenScreenshotFxTest {
         WritableImage cropped = new WritableImage(width, height);
         cropped.getPixelWriter().setPixels(0, 0, width, height, full.getPixelReader(), 0, 0);
         assertGolden(cropped, name);
+    }
+
+    /**
+     * Captures the last {@code edgeWidth} columns of the popup, anchored to its right edge. Unlike the
+     * left-anchored view capture, this strip does not move when the popup's width does, so the scroll
+     * bar, its border and the rounded corner are compared pixel by pixel in every theme even though
+     * the whole popup cannot be.
+     */
+    private static void capturePopupEdge(Parent popup, int edgeWidth, String name) throws Exception {
+        WritableImage full = snapshotPainted(popup);
+        int width = Math.min(edgeWidth, (int) full.getWidth());
+        int height = (int) full.getHeight();
+        WritableImage edge = new WritableImage(width, height);
+        edge.getPixelWriter().setPixels(0, 0, width, height, full.getPixelReader(),
+                (int) full.getWidth() - width, 0);
+        assertGolden(edge, name);
     }
 
     /**
